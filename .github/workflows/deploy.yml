@@ -1,0 +1,61 @@
+name: Update catalog and deploy
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 9 * * *"   # daily, refreshes prices and stock from the supplier feed
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # Set these as repository secrets (Settings > Secrets and variables > Actions):
+      #   STD_FEED_URL   e.g. http://www.sextoydistributing.com/feeds/LOGIN/PASSWORD/xrproducts4.xml
+      #   STD_IMAGES_URL e.g. https://www.sextoydistributing.com/feeds/LOGIN/PASSWORD/XML_ALL_IMAGES.xml (optional)
+      # Optional repository variable MARKUP (default 90).
+      - name: Import supplier feed
+        env:
+          FEED: ${{ secrets.STD_FEED_URL }}
+          IMAGES: ${{ secrets.STD_IMAGES_URL }}
+          MARKUP: ${{ vars.MARKUP || '90' }}
+        run: |
+          if [ -z "$FEED" ]; then
+            echo "No STD_FEED_URL secret set; deploying with the sample catalog."
+            exit 0
+          fi
+          args=(--feed "$FEED" --markup "$MARKUP" --out products.json)
+          [ -n "$IMAGES" ] && args+=(--images "$IMAGES")
+          python3 import_feed.py "${args[@]}"
+
+      - name: Package site
+        run: |
+          mkdir -p _site
+          cp -r index.html logo .nojekyll _site/
+          [ -f products.json ] && cp products.json _site/ || true
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
