@@ -153,6 +153,8 @@ def main():
             below = sum(1 for x in r if x * (1 + m / 100) < 0.97)
             print(f"  markup {m}%: {below} of {len(r)} items priced at least 3% below suggested retail")
     print(f"In stock: {sum(1 for p in out if p.get('stock') != 0)}; with a discount: {sum(1 for p in out if p.get('compare'))}; categories: {len({p['cat'] for p in out})}")
+    from collections import Counter as _C
+    print("Categories: " + " | ".join(f"{c}={n}" for c, n in sorted(_C(p["cat"] for p in out).items())))
     with open(a.out, "w", encoding="utf-8") as fh:
         json.dump(out, fh, ensure_ascii=False, separators=(",", ":"))
     print(f"Wrote {len(out)} products to {a.out} ({len(products) - len(out)} skipped: no name or price)")
