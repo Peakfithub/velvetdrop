@@ -2,6 +2,10 @@
 declare(strict_types=1);
 
 const APP_ROOT = __DIR__ . '/..';
+foreach (['config.php', 'secrets.php'] as $f) {
+    // some hosts cache PHP files for a long time; always use the latest uploaded settings
+    if (function_exists('opcache_invalidate') && is_file(__DIR__ . "/$f")) @opcache_invalidate(__DIR__ . "/$f", true);
+}
 $CFG = require __DIR__ . '/config.php';
 
 // ---------- storage (SQLite in a folder the web server refuses to serve) ----------
