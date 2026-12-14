@@ -90,6 +90,16 @@
     'Order received': 'Pedido recibido', "Thank you, you're all set": '¡Gracias, todo listo!', 'Go to my account': 'Ir a mi cuenta',
     // legal pages header/footer
     'Contact support': 'Contactar a soporte',
+    // Bundles
+    'Bundles': 'Paquetes', 'Ready-made bundles': 'Paquetes listos', 'Bundle & save': 'Arma tu paquete y ahorra', 'Bundle & save:': 'Arma tu paquete y ahorra:',
+    'Add bundle to bag': 'Añadir paquete a la bolsa', 'Together': 'Juntos',
+    "Beginner's bundle": 'Paquete para principiantes', 'Couples night': 'Noche en pareja', 'Her pleasure kit': 'Kit de placer para ella', 'His pleasure kit': 'Kit de placer para él', 'Anal starter': 'Inicio anal',
+    'A gentle first vibe, a water-based lube and a toy cleaner.': 'Un primer vibrador suave, un lubricante a base de agua y un limpiador de juguetes.',
+    'Something to share, a massage oil or candle, and a blindfold.': 'Algo para compartir, un aceite o vela de masaje y un antifaz.',
+    'A wand or rabbit favorite, water-based lube and toy cleaner.': 'Un favorito tipo varita o conejito, lubricante a base de agua y limpiador de juguetes.',
+    'A stroker, a lube and a ring.': 'Un masturbador, un lubricante y un anillo.',
+    'A beginner plug, anal lube and a gentle cleanser.': 'Un plug para principiantes, lubricante anal y un limpiador suave.',
+    'Add 1 more different product to save': 'Añade 1 producto diferente más para ahorrar',
     // Favorite fire
     'Favorite fire': 'Favoritos en fuego', '🔥 Favorite fire': '🔥 Favoritos en fuego', ' Favorite fire': ' Favoritos en fuego',
     'Add to Favorite fire': 'Añadir a Favoritos en fuego', 'In your Favorite fire': 'En tus Favoritos en fuego',
@@ -104,6 +114,13 @@
   const esDate = d => d.replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{1,2}), (\d{4})/g, (m, mo, dd, yy) => `${dd} ${MONTHS[mo]} ${yy}`);
   const tES = s => ES[s];
   const ES_PATTERNS = [
+    [/^Add (\d+) more different products to save$/, (m, a) => `Añade ${a} productos diferentes más para ahorrar`],
+    [/^Bundle & save \((\d+)% off\)$/, (m, a) => `Ahorro por paquete (${a} % de descuento)`],
+    [/^(\d+)% off$/, (m, a) => `${a} % de descuento`],
+    [/^Pairs well together\. Get (\d+)% off when your bag has 3 or more different products\.$/, (m, a) => `Combinan bien. Obtén ${a} % de descuento cuando tu bolsa tenga 3 o más productos diferentes.`],
+    [/^Hand-matched sets that save you$/, () => 'Sets combinados a mano que te ahorran un'],
+    [/^% off\. Or build your own: any 3 different products save 10%, and 5 or more save 15%\.$/, () => ' % de descuento. O arma el tuyo: 3 productos diferentes ahorran 10 %, y 5 o más ahorran 15 %.'],
+    [/^Bundle savings \(included\)$/, () => 'Ahorro por paquete (incluido)'],
     [/^([\d,]+) products across ([\d,]+) categories\.$/, (m, a, b) => `${a} productos en ${b} categorías.`],
     [/^Add (.+) to bag$/, (m, a) => `Añadir ${a} a la bolsa`],
     [/^Deal of the day · (\d+)% off$/, (m, a) => `Oferta del día · ${a} % de descuento`],

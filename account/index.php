@@ -124,6 +124,7 @@ if ($tab === 'orders') {
         }
         echo '<table class="small" style="margin-top:10px">';
         foreach ($items->fetchAll() as $it) echo '<tr><td>' . h($it['name']) . ' × ' . (int)$it['qty'] . '</td><td style="text-align:right">' . money($it['price'] * $it['qty']) . '</td></tr>';
+        if ((float)($o['discount'] ?? 0) > 0) echo '<tr><td class="muted">Bundle savings (included)</td><td style="text-align:right;color:var(--ok)">−' . money((float)$o['discount']) . '</td></tr>';
         echo '<tr><td class="muted">Shipping</td><td style="text-align:right">' . money((float)$o['shipping']) . '</td></tr></table></article>';
     }
 }

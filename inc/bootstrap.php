@@ -54,7 +54,7 @@ CREATE TABLE IF NOT EXISTS favorites(user_id INTEGER NOT NULL REFERENCES users(i
 SQL);
     // later additions to the orders table
     $cols = array_column($pdo->query('PRAGMA table_info(orders)')->fetchAll(), 'name');
-    foreach (['stripe_session' => 'TEXT', 'payment_ref' => 'TEXT', 'paid_at' => 'TEXT'] as $c => $t) {
+    foreach (['stripe_session' => 'TEXT', 'payment_ref' => 'TEXT', 'paid_at' => 'TEXT', 'discount' => 'REAL NOT NULL DEFAULT 0'] as $c => $t) {
         if (!in_array($c, $cols, true)) $pdo->exec("ALTER TABLE orders ADD COLUMN $c $t");
     }
     return $pdo;
@@ -139,6 +139,13 @@ function catalog(): array {
         }
     }
     return $c;
+}
+
+// ---------- Bundle & save ----------
+function bundle_pct(int $distinct): int {
+    $pct = 0;
+    foreach ((array)cfg('bundle_tiers') as $min => $p) if ($distinct >= (int)$min) $pct = max($pct, (int)$p);
+    return $pct;
 }
 
 // ---------- orders & tracking ----------

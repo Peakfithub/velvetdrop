@@ -20,17 +20,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$lines) $err = 'Your bag is empty, or its items are no longer available.';
     elseif (!$ship['name'] || !$ship['addr1'] || !$ship['city'] || !$ship['state'] || !$ship['zip']) $err = 'Please fill in your full shipping address.';
     else {
-        $sub = 0.0;
-        foreach ($lines as $l) $sub += round((float)$l['p']['price'], 2) * $l['qty'];
+        // Bundle & save: 3+ different products get a percentage off each item (prices from the server catalog)
+        $pct = bundle_pct(count($lines));
+        $sub = 0.0; $list = 0.0;
+        foreach ($lines as &$l) {
+            $l['unit'] = round((float)$l['p']['price'] * (100 - $pct) / 100, 2);
+            $sub += $l['unit'] * $l['qty']; $list += round((float)$l['p']['price'], 2) * $l['qty'];
+        }
+        unset($l);
+        $sub = round($sub, 2); $discount = round($list - $sub, 2);
         $shipping = $sub >= cfg('free_ship') ? 0.0 : (float)cfg('ship_flat');
         $pdo = db();
         $pdo->beginTransaction();
         $number = 'VD-' . gmdate('ymd') . '-' . strtoupper(bin2hex(random_bytes(2)));
-        $pdo->prepare('INSERT INTO orders(number,user_id,subtotal,shipping,total,ship_name,ship_addr1,ship_addr2,ship_city,ship_state,ship_zip,ship_country,ship_phone) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)')
-            ->execute([$number, $u['id'], $sub, $shipping, $sub + $shipping, ...array_values($ship)]);
+        $pdo->prepare('INSERT INTO orders(number,user_id,subtotal,shipping,total,discount,ship_name,ship_addr1,ship_addr2,ship_city,ship_state,ship_zip,ship_country,ship_phone) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+            ->execute([$number, $u['id'], $sub, $shipping, $sub + $shipping, $discount, ...array_values($ship)]);
         $oid = (int)$pdo->lastInsertId();
         $ins = $pdo->prepare('INSERT INTO order_items(order_id,sku,name,price,qty) VALUES(?,?,?,?,?)');
-        foreach ($lines as $l) $ins->execute([$oid, $l['p']['sku'], $l['p']['name'], round((float)$l['p']['price'], 2), $l['qty']]);
+        foreach ($lines as $l) $ins->execute([$oid, $l['p']['sku'], $l['p']['name'], $l['unit'], $l['qty']]);
         $pdo->commit();
         send_mail(cfg('mail_from'), "New order $number (" . money($sub + $shipping) . ')', "Order $number from {$u['email']}.\n\nOpen it: " . cfg('site_url') . "/admin/?tab=order&id=$oid");
         send_mail($u['email'], "We received your Velvet Drop order $number", "Thanks for your order!\n\nOrder: $number\nTotal: " . money($sub + $shipping) . "\n\nTrack it any time: " . cfg('site_url') . "/account/\n");
@@ -77,14 +84,18 @@ echo '<form method="post" class="grid2" id="co">' . csrf_field() . '<input type=
 ?>
 <script>
 (async () => {
-  const FREE = <?= (float)cfg('free_ship') ?>, FLAT = <?= (float)cfg('ship_flat') ?>;
+  const FREE = <?= (float)cfg('free_ship') ?>, FLAT = <?= (float)cfg('ship_flat') ?>, TIERS = <?= json_encode(cfg('bundle_tiers')) ?>;
   let cart = {}; try { cart = JSON.parse(localStorage.getItem('vd-cart') || '{}') || {}; } catch (e) {}
   const P = await fetch('/api/prices.php?skus=' + encodeURIComponent(Object.keys(cart).join(','))).then(r => r.json()).catch(() => ({}));
   const m = n => n.toLocaleString('en-US', {style: 'currency', currency: 'USD'});
   const rows = Object.entries(cart).filter(([k, q]) => P[k] && q > 0);
-  const sub = rows.reduce((a, [k, q]) => a + P[k].price * q, 0), ship = sub >= FREE || !sub ? 0 : FLAT;
+  const pct = Object.entries(TIERS).reduce((a, [n, p]) => rows.length >= +n ? Math.max(a, p) : a, 0);
+  const unit = k => Math.round(P[k].price * (100 - pct)) / 100;
+  const list = rows.reduce((a, [k, q]) => a + P[k].price * q, 0);
+  const sub = rows.reduce((a, [k, q]) => a + unit(k) * q, 0), save = list - sub, ship = sub >= FREE || !sub ? 0 : FLAT;
   const t = document.getElementById('sum');
   t.innerHTML = rows.map(([k, q]) => '<tr><td></td><td style="text-align:right">' + m(P[k].price * q) + '</td></tr>').join('')
+    + (save > 0.004 ? '<tr><td class="muted">Bundle & save (' + pct + '% off)</td><td style="text-align:right;color:var(--ok)">−' + m(save) + '</td></tr>' : '')
     + '<tr><td class="muted">Shipping</td><td style="text-align:right">' + (ship ? m(ship) : 'Free') + '</td></tr><tr><td><b>Total</b></td><td style="text-align:right"><b>' + m(sub + ship) + '</b></td></tr>';
   rows.forEach(([k, q], i) => t.rows[i].cells[0].textContent = P[k].name + ' × ' + q);
   if (!rows.length) { t.innerHTML = '<tr><td>Your bag is empty. <a href="/">Keep shopping</a></td></tr>'; document.getElementById('place').disabled = true; }
