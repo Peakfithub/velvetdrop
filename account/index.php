@@ -57,7 +57,7 @@ if (!$u) {
     if ($mode === 'register') echo '<label for="name">Name</label><input id="name" name="name" autocomplete="name" value="' . h($_POST['name'] ?? '') . '">';
     echo '<label for="email">Email</label><input id="email" name="email" type="email" required autocomplete="email" value="' . h($_POST['email'] ?? '') . '">'
        . '<label for="password">Password</label><input id="password" name="password" type="password" required autocomplete="' . ($mode === 'login' ? 'current-password' : 'new-password') . '"' . ($mode === 'register' ? ' minlength="8"' : '') . '>';
-    if ($mode === 'register') echo '<label style="display:flex;gap:10px;align-items:center;font-weight:400"><input type="checkbox" name="adult" value="1" required style="width:auto"> I confirm I am 18 or older</label>';
+    if ($mode === 'register') echo '<label style="display:flex;gap:10px;align-items:center;font-weight:400"><input type="checkbox" name="adult" value="1" required style="width:auto"> <span>I am 18 or older and agree to the <a href="/terms.html" target="_blank">Terms of Use</a> and <a href="/privacy.html" target="_blank">Privacy Policy</a></span></label>';
     echo '<button class="btn" style="width:100%">' . ($mode === 'login' ? 'Sign in' : 'Create account') . '</button></form>';
     echo $mode === 'login'
         ? '<p>New here? <a href="?mode=register&amp;next=' . urlencode($_GET['next'] ?? $back) . '">Create an account</a></p>'

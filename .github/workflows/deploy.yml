@@ -50,10 +50,10 @@ jobs:
       - name: Package site
         run: |
           mkdir -p _site _host
-          cp -r index.html logo .nojekyll _site/
+          cp -r index.html privacy.html terms.html logo .nojekyll _site/
           [ -f products.json ] && cp products.json _site/ || true
           # velvetdrop.us also gets the member area, admin and APIs (PHP)
-          cp -r index.html logo assets account admin api inc sample-products.json _host/
+          cp -r index.html privacy.html terms.html logo assets account admin api inc sample-products.json _host/
           [ -f products.json ] && cp products.json _host/ || true
 
       # Stripe keys (repository secrets STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET) are written to

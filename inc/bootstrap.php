@@ -280,5 +280,5 @@ function page_start(string $title, string $area = 'account'): void {
     if ($m = flash()) echo '<p class="flash" role="status">' . h($m) . '</p>';
 }
 function page_end(): void {
-    echo '</main><footer class="wrap">© ' . date('Y') . ' ' . h(cfg('store_name')) . ' · Adults 18+ only</footer></body></html>';
+    echo '</main><footer class="wrap">© ' . date('Y') . ' ' . h(cfg('store_name')) . ' · Adults 18+ only · <a href="/privacy.html">Privacy Policy</a> · <a href="/terms.html">Terms of Use</a></footer></body></html>';
 }

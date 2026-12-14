@@ -72,6 +72,7 @@ echo '<form method="post" class="grid2" id="co">' . csrf_field() . '<input type=
    . '<div class="row"><div><label for="country">Country</label><input id="country" name="country" autocomplete="country-name" value="' . h($a['country'] ?? 'United States') . '"></div>'
    . '<div><label for="phone">Phone (optional)</label><input id="phone" name="phone" type="tel" autocomplete="tel" value="' . h($a['phone'] ?? '') . '"></div></div></section>'
    . '<aside class="card"><h3>Your bag</h3><table id="sum" class="small"></table><button class="btn" style="width:100%" id="place">' . (stripe_enabled() ? 'Continue to secure payment' : 'Place order') . '</button>'
+   . '<p class="small muted">By placing your order you agree to our <a href="/terms.html" target="_blank">Terms of Use</a>, including the <a href="/terms.html#returns" target="_blank">returns policy</a>.</p>'
    . '<p class="small muted">' . (stripe_enabled() ? 'You\'ll pay on Stripe\'s secure page. We never see or store your card details.' : 'Payment isn\'t taken online yet. After you place your order, we\'ll message you in your account with how to pay.') . '</p></aside></form>';
 ?>
 <script>
