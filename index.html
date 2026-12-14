@@ -386,16 +386,18 @@ window.__ph=`<div class="ph">${MARK}</div>`;
 const card=p=>`<article class="card" data-sku="${esc(p.sku)}" tabindex="0"><div class="img">${thumb(p)}${off(p)?`<span class="off">-${off(p)}%</span>`:''}</div><div class="bd"><span class="br">${esc(p.brand||p.cat)}</span><span class="nm">${esc(p.name)}</span><div class="pr"><span><b>${money(p.price)}</b>${p.compare?`<s>${money(p.compare)}</s>`:''}</span>${p.stock===0?'<span class="so">Sold out</span>':`<button class="add" data-add="${esc(p.sku)}" aria-label="Add ${esc(p.name)} to bag">+</button>`}</div></div></article>`;
 
 const GROUPS=[
- ['Bondage & fetish',/electro|violet|bondage|restrain|fetish|bdsm|kink|cuff|collar|gag|whip|paddle|flogger|blindfold|mask|hood|chastity|master series|machine|nipple|clamp|impact|sensation|leather/i],
- ['Anal toys',/anal|butt|plug|prostate|bead|tail/i],
- ['For him',/masturbat|stroker|sleeve|pussy|vagina|cock|penis|extender|enlarg|pump|male|men'?s|ring|doll/i],
- ['Dildos & strap-ons',/dildo|dong|strap|harness|realistic|phallic|curve/i],
- ['Vibrators',/vibrat|wand|bullet|rabbit|massager|personal massag|egg|clit|g-?spot|suction|stimulat|kegel|ben wa/i],
- ['Lubes & wellness',/lube|lubric|clean|care|oil|lotion|condom|enhanc|spray|cream|gel|wellness|candle|bath|scent|pheromone|delay|arous|hygiene|battery|batteries|charger/i],
- ['Lingerie & wear',/lingerie|wear|costume|pant|bra|stocking|hosiery|body|cloth|apparel|teddy|babydoll|garter|chemise|robe|dress|sleep/i],
- ['Couples, games & gifts',/couple|kit|bundle|game|gift|party|novelt|bachelor|candy|edible|dice|card|book|fun/i]
+ ['Lubes & wellness',/\blubes?\b|lubric|cleanstream|douche|enema|toy clean|cleaner|condom|massage (oil|candle|lotion)|lotion|cream|desensitiz|delay|stimulant|arousal|pheromone|wellness|batter(y|ies)|bath|hygiene/i],
+ ['Bondage & fetish',/electro|violet|bondage|restrain|cuff|collar|gag|whip|paddle|flogger|crop|cane|rod\b|blindfold|hood|muzzle|mask|chastity|cock and ball|ball stretch|big baller|master series|kink|fetish|bdsm|impact|dungeon|swing|furniture|machine|nipple|clamp|leather|locks?\b|spreader|tether|animal play|medical|cupping/i],
+ ['Dildos & strap-ons',/dildo|dong|strap-?on|strap u|harness|creature|cockstar|realistic penis|curve toys|phallic/i],
+ ['Vibrators',/vibrat|vibe\b|wand|bullet|rabbit|massager|personal massag|egg\b|g-?spot|clit|suction|remote|bloomgasm|shegasm|rechargeable sex/i],
+ ['Anal toys',/anal|butt|plug|prostat|beads|rimmer|ass\b|booty|thumper/i],
+ ['For her',/female|kegel|ben ?wa|vaginal|breast|pussy pump|clitoral and pussy/i],
+ ['For him',/masturbat|stroker|sleeve|pussy|vagina|cock ring|c-ring|penis|extender|enlarg|pump|sexflesh|loadz|alpha-pro|jock|ball/i],
+ ['Lingerie & wear',/lingerie|clothing|costume|pant(y|ies)|bra\b|stocking|hosiery|bodystocking|teddy|babydoll|garter|chemise|robe|dress|thong|boxer|brief/i],
+ ['Couples, games & gifts',/couple|kit\b|bundle|game|gift|party|novelt|bachelor|candy|edible|dice|cards?\b|pecker|straw|hosed/i]
 ];
-const groupOf=c=>(GROUPS.find(([,r])=>r.test(c))||['More'])[0];
+const groupOf=p=>(GROUPS.find(([,r])=>r.test(p.name))||GROUPS.find(([,r])=>r.test(p.cat))||['More'])[0];
+const G=p=>p._g||(p._g=groupOf(p));
 const side=$('#side'),catBtn=$('#cat-open');
 function setSide(on){side.classList.toggle('on',on);catBtn.setAttribute('aria-expanded',on);$('#scrim').classList.toggle('on',on||$('#drawer').classList.contains('on'))}
 function renderTop(){
@@ -410,21 +412,23 @@ function renderTop(){
   const p=top[day%Math.max(top.length,1)];
   $('#dotd').innerHTML=p?`<div class="img">${thumb(p)}</div><div><span class="lbl">Deal of the day${off(p)?` · ${off(p)}% off`:''}</span><h3>${esc(p.name)}</h3><div class="price">${money(p.price)}${p.compare?`<s>${money(p.compare)}</s>`:''}</div><div class="clock" id="clock"></div><button class="btn" data-add="${esc(p.sku)}">Grab it before midnight</button></div>`:'';
   $('#rail').innerHTML=deals.slice(1,13).map(card).join('');
-  const cnt={};products.forEach(p=>cnt[p.cat]=(cnt[p.cat]||0)+1);
-  const all=Object.keys(cnt),cats=['All',...all],groups={};
-  all.forEach(c=>{const g=groupOf(c);(groups[g]=groups[g]||[]).push(c)});
-  const gsum=g=>groups[g].reduce((a,c)=>a+cnt[c],0);
-  const btn=(c,label,n)=>`<button class="cat" aria-pressed="${c===cat}" data-cat="${esc(c)}"><span>${esc(label)}</span><small>${n.toLocaleString()}</small></button>`;
-  $('#cats').innerHTML=btn('All','All products',products.length)+GROUPS.map(([g])=>g).concat('More').filter(g=>groups[g]).map(g=>
-    `<details${groups[g].includes(cat)?' open':''}><summary>${esc(g)} <small>${gsum(g).toLocaleString()}</small></summary>${groups[g].sort((a,b)=>a.localeCompare(b)).map(c=>btn(c,c,cnt[c])).join('')}</details>`).join('');
-  $('#picked').innerHTML=cat==='All'?'':`Showing <b>${esc(cat)}</b> · <button class="cat" style="display:inline;width:auto;min-height:0;padding:0;color:var(--hot)" data-cat="All">clear</button>`;
-  $('#shop-sub').textContent=`${products.length.toLocaleString()} products across ${cats.length-1} categories.`;
+  const groups={},cats=new Set();
+  products.forEach(p=>{const g=G(p);cats.add(p.cat);const o=groups[g]=groups[g]||{n:0,c:{}};o.n++;o.c[p.cat]=(o.c[p.cat]||0)+1});
+  const btn=(key,label,n)=>`<button class="cat" aria-pressed="${key===cat}" data-cat="${esc(key)}"><span>${esc(label)}</span><small>${n.toLocaleString()}</small></button>`;
+  const order=['Vibrators','Dildos & strap-ons','Anal toys','For her','For him','Bondage & fetish','Lingerie & wear','Couples, games & gifts','Lubes & wellness','More'].filter(g=>groups[g]);
+  $('#cats').innerHTML=btn('All','All products',products.length)+order.map(g=>{const o=groups[g];
+    return `<details${cat.startsWith(g+'::')||cat===g?' open':''}><summary>${esc(g)} <small>${o.n.toLocaleString()}</small></summary>${btn(g,'All '+g.toLowerCase(),o.n)}${Object.keys(o.c).sort((a,b)=>o.c[b]-o.c[a]).map(c=>btn(g+'::'+c,c,o.c[c])).join('')}</details>`}).join('');
+  const label=cat==='All'?'':cat.includes('::')?cat.split('::')[1]+' in '+cat.split('::')[0]:cat;
+  $('#picked').innerHTML=cat==='All'?'':`Showing <b>${esc(label)}</b> · <button class="cat" style="display:inline;width:auto;min-height:0;padding:0;color:var(--hot)" data-cat="All">clear</button>`;
+  const ncat=cats.size;
+  $('#shop-sub').textContent=`${products.length.toLocaleString()} products across ${ncat} categories.`;
   $('#sample-note').textContent=isSample?'Sample products shown. Import your supplier feed from the footer to load your real catalog.':'';
   tick();
 }
 function renderGrid(){
   const q=$('#q').value.trim().toLowerCase(),s=$('#sort').value;
-  let l=products.filter(p=>(cat==='All'||p.cat===cat)&&(!q||(p.name+' '+p.brand+' '+p.cat+' '+p.sku).toLowerCase().includes(q)));
+  const [cg,cc]=cat.split('::');
+  let l=products.filter(p=>(cat==='All'||(G(p)===cg&&(!cc||p.cat===cc)))&&(!q||(p.name+' '+p.brand+' '+p.cat+' '+p.sku).toLowerCase().includes(q)));
   const by={deal:(a,b)=>off(b)-off(a),lo:(a,b)=>a.price-b.price,hi:(a,b)=>b.price-a.price,az:(a,b)=>a.name.localeCompare(b.name)}[s];
   l=[...l].sort((a,b)=>(a.stock===0)-(b.stock===0)||(by?by(a,b):0));
   $('#grid').innerHTML=l.slice(0,shown).map(card).join('')||'<p>No products match that search.</p>';
