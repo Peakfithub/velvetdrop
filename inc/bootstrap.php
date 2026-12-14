@@ -50,6 +50,7 @@ CREATE TABLE IF NOT EXISTS messages(
 CREATE TABLE IF NOT EXISTS login_attempts(key TEXT NOT NULL, at INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS ix_orders_user ON orders(user_id);
 CREATE INDEX IF NOT EXISTS ix_msg_conv ON messages(conv_id, id);
+CREATE TABLE IF NOT EXISTS favorites(user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, sku TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id, sku));
 SQL);
     // later additions to the orders table
     $cols = array_column($pdo->query('PRAGMA table_info(orders)')->fetchAll(), 'name');

@@ -33,6 +33,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($url = stripe_checkout_url($o, $u['email'])) redirect($url);
             $err = 'The payment page could not be opened. Please try again in a minute, or message us below.';
         }
+    } elseif ($act === 'unfav' && $u) {
+        db()->prepare('DELETE FROM favorites WHERE user_id=? AND sku=?')->execute([$u['id'], (string)($_POST['sku'] ?? '')]);
+        redirect('/account/?tab=favorites');
     } elseif ($act === 'password' && $u) {
         $s = db()->prepare('SELECT pass FROM users WHERE id=?'); $s->execute([$u['id']]);
         if (!password_verify((string)($_POST['current'] ?? ''), (string)$s->fetchColumn())) $err = 'Current password is incorrect.';
@@ -73,9 +76,12 @@ $items = db()->prepare('SELECT * FROM order_items WHERE order_id=?');
 $conv = conversation_for((int)$u['id']);
 $steps = ['awaiting_payment', 'processing', 'shipped', 'delivered'];
 
-$tab = in_array($_GET['tab'] ?? '', ['orders', 'tracking', 'support', 'account'], true) ? $_GET['tab'] : 'orders';
+$tab = in_array($_GET['tab'] ?? '', ['orders', 'tracking', 'favorites', 'support', 'account'], true) ? $_GET['tab'] : 'orders';
 $shipped = array_values(array_filter($orders, fn($o) => $o['tracking']));
 $waiting = array_values(array_filter($orders, fn($o) => !$o['tracking'] && in_array($o['status'], ['awaiting_payment', 'processing'], true)));
+$fs = db()->prepare('SELECT sku FROM favorites WHERE user_id=? ORDER BY created_at DESC'); $fs->execute([$u['id']]);
+$favSkus = $fs->fetchAll(PDO::FETCH_COLUMN);
+$favCount = count($favSkus);
 $inTransit = count(array_filter($shipped, fn($o) => $o['status'] === 'shipped'));
 
 page_start('My account');
@@ -84,6 +90,7 @@ if ($err) echo '<p class="err" role="alert">' . h($err) . '</p>';
 $tabs = [
     'orders'   => 'My orders',
     'tracking' => 'Track my orders' . ($inTransit ? ' <b class="pill">' . $inTransit . '</b>' : ''),
+    'favorites' => 'Favorite fire' . ($favCount ? ' <b class="pill">' . $favCount . '</b>' : ''),
     'support'  => 'Support chat' . ((int)$conv['cust_unread'] ? ' <b class="pill">' . (int)$conv['cust_unread'] . '</b>' : ''),
     'account'  => 'Account',
 ];
@@ -139,6 +146,29 @@ if ($tab === 'tracking') {
         echo '</table></div>';
     }
     echo '<p class="small muted">Questions about a delivery? <a href="?tab=support">Message our team</a>.</p>';
+}
+
+// ---------- Favorite fire ----------
+if ($tab === 'favorites') {
+    $cat = catalog();
+    echo '<h2><span data-nt>🔥</span> Favorite fire</h2><p class="muted">Products you saved with the 🔥 button. Tap 🔥 on any product in the store to add it here.</p>';
+    $items = array_values(array_filter(array_map(fn($k) => $cat[$k] ?? null, $favSkus)));
+    if (!$items) echo '<div class="card"><p>No favorites yet. Tap the 🔥 on any product to save it here.</p><a class="btn" href="/#shop">Browse the store</a></div>';
+    else {
+        echo '<div class="favgrid">';
+        foreach ($items as $p) {
+            $img = $p['images'][0] ?? '';
+            echo '<article class="card favcard"><div class="fimg">' . ($img ? '<img src="' . h($img) . '" alt="" loading="lazy" onerror="this.remove()">' : '') . '</div>'
+               . '<div><div class="small muted" data-nt>' . h($p['brand'] ?: $p['cat']) . '</div><div class="fname" data-nt>' . h($p['name']) . '</div>'
+               . '<div><b>' . money((float)$p['price']) . '</b>' . (!empty($p['compare']) ? ' <s class="muted">' . money((float)$p['compare']) . '</s>' : '') . (($p['stock'] ?? 1) === 0 ? ' <span class="st cancelled">Sold out</span>' : '') . '</div>'
+               . '<form method="post" style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">' . csrf_field() . '<input type="hidden" name="action" value="unfav"><input type="hidden" name="sku" value="' . h($p['sku']) . '">'
+               . '<a class="btn sm" href="/#fav">Shop it</a><button class="btn ghost sm">Remove</button></form></div></article>';
+        }
+        echo '</div>';
+    }
+    // bring in anything saved on this device before signing in
+    echo '<script>document.addEventListener("submit",e=>{const f=e.target;if(f.querySelector("[name=action][value=unfav]")){try{const k=f.querySelector("[name=sku]").value;["vd-favs","vd-favs-pending"].forEach(n=>localStorage.setItem(n,JSON.stringify(JSON.parse(localStorage.getItem(n)||"[]").filter(x=>x!==k))))}catch(err){}}});'
+       . '(async()=>{let l=[];try{l=JSON.parse(localStorage.getItem("vd-favs-pending")||"[]")}catch(e){}const have=' . json_encode($favSkus) . ';const miss=l.filter(k=>!have.includes(k));if(!miss.length)return;const fd=new FormData();fd.append("csrf",' . json_encode(csrf_token()) . ');fd.append("action","merge");miss.forEach(k=>fd.append("sku[]",k));const r=await fetch("/api/favorites.php",{method:"POST",body:fd,credentials:"same-origin"}).then(r=>r.json()).catch(()=>null);try{localStorage.setItem("vd-favs-pending","[]");localStorage.setItem("vd-favs",JSON.stringify(r&&r.skus||have))}catch(e){}if(r&&r.skus&&r.skus.length>have.length)location.reload()})()</script>';
 }
 
 // ---------- Support chat ----------

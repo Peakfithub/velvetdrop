@@ -90,6 +90,12 @@
     'Order received': 'Pedido recibido', "Thank you, you're all set": '¡Gracias, todo listo!', 'Go to my account': 'Ir a mi cuenta',
     // legal pages header/footer
     'Contact support': 'Contactar a soporte',
+    // Favorite fire
+    'Favorite fire': 'Favoritos en fuego', '🔥 Favorite fire': '🔥 Favoritos en fuego', ' Favorite fire': ' Favoritos en fuego',
+    'Add to Favorite fire': 'Añadir a Favoritos en fuego', 'In your Favorite fire': 'En tus Favoritos en fuego',
+    'No favorites yet. Tap the 🔥 on any product to save it here.': 'Aún no tienes favoritos. Toca el 🔥 en cualquier producto para guardarlo aquí.',
+    'Products you saved with the 🔥 button. Tap 🔥 on any product in the store to add it here.': 'Productos que guardaste con el botón 🔥. Toca 🔥 en cualquier producto de la tienda para añadirlo aquí.',
+    'Browse the store': 'Explorar la tienda', 'Shop it': 'Comprar', 'Remove': 'Quitar',
     '© 2026 Velvet Drop. For adults 18+ only.': '© 2026 Velvet Drop. Solo para mayores de 18 años.',
     'This document is provided in English. Your browser can translate it into your language.': 'Este documento está en inglés. Tu navegador puede traducirlo a tu idioma.',
   };
