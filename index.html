@@ -460,8 +460,8 @@ const PICK={
   silicone:p=>G(p)==='Lubes & wellness'&&has(p,/silicone/i)&&has(p,LUBE)&&!has(p,NOVELTY),
   anylube:p=>G(p)==='Lubes & wellness'&&has(p,LUBE)&&!has(p,/electro|anal|desensiti|numb/i),
   flavored:p=>has(p,/flavou?r|cherry|strawberry|vanilla|chocolate|mint|watermelon|pina|candy|cupcake/i)&&has(p,/\blubes?\b|lubric|glide|gel/i)&&!has(p,/rimming|anal/i),
-  warming:p=>has(p,/warm|tingl|cool|sensation/i)&&has(p,/\blubes?\b|lubric|gel|oil/i)&&!has(p,/anal|desensiti/i),
-  analLube:p=>G(p)==='Lubes & wellness'&&has(p,/anal/i)&&has(p,/\blubes?\b|lubric|glide|gel/i)&&!has(p,/desensiti|numb|kit|stretch/i),
+  warming:p=>has(p,/warm|tingl|cooling|heat/i)&&has(p,/\blubes?\b|lubric|gel|oil/i)&&!has(p,/anal|desensiti/i),
+  analLube:p=>G(p)==='Lubes & wellness'&&has(p,/anal/i)&&has(p,/\blubes?\b|lubric|glide|gel/i)&&!has(p,/desensiti|numb|kit|stretch|extra strength|relax|extreme/i),
   arousal:p=>has(p,/arous|stimulat|clitoral (gel|cream)|orgasm(ic)? (gel|cream|balm)|pleasure (gel|balm)|tingl/i)&&G(p)==='Lubes & wellness',
   delay:p=>has(p,/delay|desensiti|stamina|prolong|last longer/i)&&!has(p,/anal/i),
   cleaner:p=>has(p,/toy clean|cleaner|cleaning/i)&&!has(p,/electro/i),
@@ -488,8 +488,8 @@ const PICK={
   prostate:p=>has(p,/prostat/i)&&!has(p,/kit\b/i),
   plug:p=>G(p)==='Anal toys'&&has(p,/plug/i)&&has(p,/beginner|small|mini|starter|trainer|petite|slim/i)&&!has(p,/hollow|stretch|tunnel|xl|large/i),
   plugAny:p=>G(p)==='Anal toys'&&has(p,/plug/i)&&!has(p,/hollow|stretch|tunnel|xl|large|huge|giant/i),
-  beads:p=>G(p)==='Anal toys'&&has(p,/beads?/i)&&!has(p,/snake|\b1\d inch|\b[2-9]\d inch/i),
-  dildo:p=>G(p)==='Dildos & strap-ons'&&has(p,/dildo|dong/i)&&!has(p,/harness|strap|chocolate|key ?chain|mini/i),
+  beads:p=>G(p)==='Anal toys'&&has(p,/\bbeads\b|anal bead/i)&&!has(p,/snake|prostat|\b1\d inch|\b[2-9]\d inch/i),
+  dildo:p=>G(p)==='Dildos & strap-ons'&&has(p,/dildo|dong/i)&&!has(p,/harness|strap|chocolate|key ?chain|mini|double/i),
   realistic:p=>has(p,/realistic|lifelike|dual density|real feel|vixskin|cyberskin/i)&&has(p,/dildo|dong/i)&&!has(p,/harness|strap/i),
   harness:p=>has(p,/strap-?on|harness/i)&&G(p)==='Dildos & strap-ons'&&!has(p,/cock|ball|chest|bra\b|body harness|dildo/i),
   restraints:p=>has(p,/cuff|restrain|rope|bondage tape|tether|hogtie|hog tie|bed restraint/i)&&!has(p,/cock|ball|penis|nipple|link/i),
@@ -503,7 +503,7 @@ const PICK={
   stockings:p=>has(p,/stocking|hosiery|thigh hi|fishnet|pantyhose|bodystocking/i),
   costume:p=>has(p,/costume|role ?play|uniform|nurse|maid|police|schoolgirl|bunny/i)&&G(p)==='Lingerie & wear'
 };
-const SKIPNAME=/display|key ?chain|sampler|\bpos\b|\b(2[4-9]|[3-9]\d|\d{3,}) ?(pack|count|pc|pcs|ct)\b|bulk/i;
+const SKIPNAME=/\bsound(s|ing)?\b|urethra|launcher|applicator|shooter|injector|display|key ?chain|sampler|\bpos\b|\b(2[4-9]|[3-9]\d|\d{3,}) ?(pack|count|pc|pcs|ct)\b|bulk/i;
 const PAIRS={'Vibrators':['lube','cleaner'],'Dildos & strap-ons':['lube','harness','cleaner'],'Anal toys':['analLube','douche','cleaner'],
   'For her':['lube','bullet'],'For him':['anylube','ring','cleaner'],'Bondage & fetish':['blindfold','massage'],'Lingerie & wear':['blindfold','massage'],
   'Couples, games & gifts':['massage','lube'],'Lubes & wellness':['cleaner','bullet'],'More':['lube','cleaner']};
@@ -548,7 +548,7 @@ const KITS=[
  ['Anniversary After-Party','Couples','Something lacy, massage oil and a couples vibe.',['lingerie','massage','couple|ring']],
  ['Do Not Disturb','Couples','A blindfold, restraints and massage oil.',['blindfold','restraints','massage']],
  ['Honeymoon Phase','Couples','Lingerie, a candle and a couples vibe.',['lingerie','candle','couple|bullet']],
- ['Game Night, Grown-Up Edition','Couples','Two games and a flavored lube.',['game','edible|party','flavored|lube']],
+ ['Game Night, Grown-Up Edition','Couples','A party game and two sweet-tasting extras.',['game','edible|party','flavored|lube']],
  ['Tie Me Up, Tease Me Down','Kink','Restraints, a blindfold and a tickler.',['restraints','blindfold','tickler|flogger']],
  ['Safe Word Starter','Kink','Restraints, a blindfold and a paddle for curious beginners.',['restraints','blindfold','paddle|flogger']],
  ['Cheeky Discipline','Kink','A paddle, cuffs and massage oil for aftercare.',['paddle','restraints','massage']],
@@ -569,7 +569,7 @@ const KITS=[
  ['Unwrap Me','Lingerie','Lingerie, a blindfold and a candle.',['lingerie','blindfold','candle']],
  ['Costume Party for Two','Lingerie','Something to dress up in, cuffs and a game.',['costume|lingerie','restraints','game']],
  ['Lace & Lust','Lingerie','Lingerie, a candle and something sweet.',['lingerie','candle','edible|flavored']],
- ['Slow Burn','Self-care','A candle, a massage candle or oil, and water-based lube.',['candle','massage|warming','lube']],
+ ['Slow Burn','Self-care','A candle, something sweet and water-based lube.',['candle','massage|flavored','lube']],
  ['Smooth Operator','Self-care','Silicone lube, water-based lube and toy cleaner.',['silicone','lube','cleaner']],
  ['Clean Slate','Self-care','Toy cleaner, a gentle cleanser and a silky lube.',['cleaner','douche','silicone|lube']],
  ['Fresh & Flirty','Self-care','Flavored lube, a sensation gel and a water-based lube.',['flavored','arousal|warming','lube']],
