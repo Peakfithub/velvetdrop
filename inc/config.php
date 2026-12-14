@@ -9,5 +9,5 @@ return [
     'currency'      => 'USD',
     // One-time code that lets the owner create the first admin account at /admin/setup.php.
     // Only its hash is stored here. It stops working once an admin account exists.
-    'setup_code_hash' => '$2y$10$9DaedeBjsZdOvFf2PoI2tOJ6VY4pvck8q17W5JqpUIvpHUK3VMtLK',
+    'setup_code_hash' => ''y$kYp6O5XI.KnPuwBHRYw9yuVBjA6ww5FDuVnmc6.Y3u0tgaL3/RXme',
 ];
