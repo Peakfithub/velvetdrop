@@ -53,6 +53,33 @@ jobs:
           cp -r index.html logo .nojekyll _site/
           [ -f products.json ] && cp products.json _site/ || true
 
+      # Uploads the site to your own host (velvetdrop.us) when these repository secrets exist:
+      #   FTP_SERVER, FTP_USERNAME, FTP_PASSWORD
+      # Optional repository variable FTP_DIR to force the target folder (e.g. public_html).
+      # Existing files on the server are never deleted; ours are added or overwritten.
+      - name: Deploy to velvetdrop.us (FTP)
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_DIR: ${{ vars.FTP_DIR }}
+        run: |
+          if [ -z "$FTP_SERVER" ] || [ -z "$FTP_USERNAME" ]; then echo "No FTP secrets; skipping."; exit 0; fi
+          sudo apt-get -qq update && sudo apt-get -qq install -y lftp >/dev/null
+          HOST="${FTP_SERVER#ftp://}"; HOST="${HOST#ftps://}"; HOST="${HOST%%/*}"
+          # Encrypted FTP with normal certificate checks. If this fails with a certificate error,
+          # set FTP_SERVER to your host's server name (from cPanel) instead of the domain.
+          SET="set ftp:ssl-allow true; set net:max-retries 2; set net:timeout 30"
+          if [ -z "$FTP_DIR" ]; then
+            if lftp -u "$FTP_USERNAME","$FTP_PASSWORD" -e "$SET; cls -1 -d public_html; bye" "$HOST" >/dev/null 2>&1; then
+              FTP_DIR=public_html
+            else
+              FTP_DIR=.
+            fi
+          fi
+          echo "Uploading to folder: $FTP_DIR"
+          lftp -u "$FTP_USERNAME","$FTP_PASSWORD" -e "$SET; mirror -R --verbose=1 --parallel=4 --exclude-glob .nojekyll _site $FTP_DIR; bye" "$HOST"
+
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
