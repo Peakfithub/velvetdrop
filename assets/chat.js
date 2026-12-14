@@ -12,7 +12,8 @@
       const el = document.createElement('div');
       el.className = 'msg' + (m.sender === me ? ' me' : '');
       el.textContent = m.body;
-      const t = document.createElement('time'); t.textContent = (m.sender === me ? 'You' : (me === 'admin' ? 'Customer' : 'Velvet Drop support')) + ' · ' + fmt(m.at);
+      const t = document.createElement('time'); const who = m.sender === me ? 'You' : (me === 'admin' ? 'Customer' : 'Velvet Drop support');
+      t.textContent = (window.vdT ? vdT(who) : who) + ' · ' + fmt(m.at);
       el.append(t); list.append(el);
     }
     async function poll() {

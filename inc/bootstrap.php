@@ -266,15 +266,15 @@ function page_start(string $title, string $area = 'account'): void {
         foreach ($items as $k => $v) $nav .= '<a href="?tab=' . $k . '"' . ($tab === $k || ($k === 'orders' && $tab === 'order') ? ' aria-current="page"' : '') . ">$v</a>";
         $nav .= '<a href="logout.php">Sign out</a>';
     } elseif ($u) {
-        $nav = '<a href="/">Shop</a><a href="/account/">My account</a><a href="/account/logout.php">Sign out</a>';
+        $nav = '<a href="/">Shop</a><a href="/account/">My account</a><a href="/account/logout.php">Sign out</a><span class="lang-switch"></span>';
     } else {
-        $nav = '<a href="/">Shop</a>';
+        $nav = '<a href="/">Shop</a><span class="lang-switch"></span>';
     }
     echo '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
        . '<title>' . h($title) . ' · ' . h(cfg('store_name')) . '</title><meta name="robots" content="noindex">'
        . '<link rel="icon" href="/logo/velvet-drop-icon.svg" type="image/svg+xml">'
        . '<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">'
-       . '<link rel="stylesheet" href="/assets/app.css"></head><body class="' . h($area) . '">'
+       . '<link rel="stylesheet" href="/assets/app.css">' . ($area === 'admin' ? '' : '<script src="/assets/i18n.js" defer></script>') . '</head><body class="' . h($area) . '">'
        . '<header><div class="wrap"><a class="logo" href="' . ($area === 'admin' ? '/admin/' : '/') . '"><img src="/logo/velvet-drop-logo-dark.svg" alt="Velvet Drop"></a>'
        . ($area === 'admin' ? '<span class="tag">Admin</span>' : '') . '<nav>' . $nav . '</nav></div></header><main class="wrap">';
     if ($m = flash()) echo '<p class="flash" role="status">' . h($m) . '</p>';

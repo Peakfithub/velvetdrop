@@ -129,7 +129,7 @@ if ($tab === 'tracking') {
         $url = tracking_url($o['carrier'], $o['tracking']);
         echo '<article class="card tracker" id="t' . h($o['number']) . '"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><h3>Order ' . h($o['number']) . '</h3><span class="st ' . h($o['status']) . '">' . h(STATUSES[$o['status']]) . '</span></div>'
            . '<div class="muted small">' . ($o['shipped_at'] ? 'Shipped ' . h(date('M j, Y', strtotime($o['shipped_at'] . ' UTC'))) . ' · ' : '') . 'Plain, unmarked package</div>' . $timeline($o)
-           . '<div class="tnum"><span class="small muted">' . h($o['carrier'] ?: 'Carrier') . ' tracking number</span><b>' . h($o['tracking']) . '</b></div>'
+           . '<div class="tnum"><span class="small muted">' . h($o['carrier'] ?: 'Carrier') . ' tracking number</span><b data-nt>' . h($o['tracking']) . '</b></div>'
            . '<div style="display:flex;gap:10px;flex-wrap:wrap">' . ($url ? '<a class="btn" href="' . h($url) . '" target="_blank" rel="noopener">Track package on ' . h($o['carrier']) . '</a>' : '')
            . '<button class="btn ghost" type="button" data-copy="' . h($o['tracking']) . '">Copy number</button></div></article>';
     }

@@ -62,3 +62,6 @@ th{color:var(--mute);font-weight:600;font-size:13px}
 .tnum{background:var(--bg2);border-radius:14px;padding:14px 16px;margin:12px 0 4px}
 .tnum b{display:block;font-family:ui-monospace,monospace;font-size:clamp(18px,4.5vw,24px);letter-spacing:.04em;overflow-wrap:anywhere;user-select:all}
 .tracker .btn{margin-top:10px}
+.lang-switch{display:inline-flex;gap:2px;background:var(--bg2);border-radius:999px;padding:3px;align-self:center}
+.lang-opt{border:0;background:none;color:var(--ink);font:inherit;font-size:14px;font-weight:600;padding:6px 12px;border-radius:999px;cursor:pointer;min-height:36px}
+.lang-opt[aria-pressed=true]{background:var(--hot);color:#fff}
