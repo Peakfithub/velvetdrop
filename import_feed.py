@@ -35,6 +35,7 @@ KEYS = {
 }
 
 
+RATIOS = []
 STATS = {"n": 0, "map_eq_retail": 0, "map_lt_retail": 0, "markup_over_retail": 0}
 
 
@@ -96,6 +97,7 @@ def parse(raw, products, markup):
             STATS["map_eq_retail"] += abs(mapp - retail) < 0.01
             STATS["map_lt_retail"] += mapp < retail - 0.01
         if cost and retail:
+            RATIOS.append(cost / retail)
             STATS["markup_over_retail"] += math.ceil(cost * (1 + markup / 100)) - 0.01 >= retail
         if retail or cost:
             price = sale or (math.ceil(cost * (1 + markup / 100)) - 0.01 if cost and cost != retail else retail)
@@ -143,6 +145,13 @@ def main():
     for p in out:
         p.pop("_skip", None); p.pop("_disc", None)
     print(f"Pricing check: {STATS}")
+    if RATIOS:
+        r = sorted(RATIOS)
+        q = lambda f: round(r[int(f * (len(r) - 1))] * 100)
+        print(f"Wholesale cost as % of suggested retail: 10th pct {q(.1)}%, median {q(.5)}%, 90th pct {q(.9)}%")
+        for m in (20, 30, 40, 50, 60):
+            below = sum(1 for x in r if x * (1 + m / 100) < 0.97)
+            print(f"  markup {m}%: {below} of {len(r)} items priced at least 3% below suggested retail")
     print(f"In stock: {sum(1 for p in out if p.get('stock') != 0)}; with a discount: {sum(1 for p in out if p.get('compare'))}; categories: {len({p['cat'] for p in out})}")
     with open(a.out, "w", encoding="utf-8") as fh:
         json.dump(out, fh, ensure_ascii=False, separators=(",", ":"))
