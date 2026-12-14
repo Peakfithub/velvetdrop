@@ -67,6 +67,12 @@ jobs:
           if [ -z "$FTP_SERVER" ] || [ -z "$FTP_USERNAME" ]; then echo "No FTP secrets; skipping."; exit 0; fi
           sudo apt-get -qq update && sudo apt-get -qq install -y lftp >/dev/null
           HOST=$(printf '%s' "$FTP_SERVER" | tr -d '[:space:]' | sed -E 's#^[a-zA-Z]+://##; s#/.*##; s#:[0-9]+$##' | tr 'A-Z' 'a-z')
+          # An IP address can't pass the certificate check, so use the server's own name for that IP.
+          if printf '%s' "$HOST" | grep -Eq '^[0-9]+(\.[0-9]+){3}$'; then
+            NAME=$(python3 -c "import socket,sys;print(socket.gethostbyaddr(sys.argv[1])[0])" "$HOST" 2>/dev/null || true)
+            echo "FTP_SERVER is an IP address; its server name is: ${NAME:-not found}"
+            [ -n "$NAME" ] && HOST="$NAME"
+          fi
           case "$HOST" in
             *.mysecurecloudhost.com|*.stableserver.net|*.whgi.net|whgi.net) echo "FTP_SERVER format: OK (server hostname)";;
             *) echo "FTP_SERVER format: does NOT end in mysecurecloudhost.com / stableserver.net / whgi.net (dots: $(printf '%s' "$HOST" | tr -cd . | wc -c))";;
