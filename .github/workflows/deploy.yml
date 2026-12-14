@@ -109,6 +109,9 @@ jobs:
           echo "Uploading to folder: $FTP_DIR"
           lftp -u "$FTP_USERNAME","$FTP_PASSWORD" -e "$SET; mirror -R --verbose=1 --parallel=4 _host $FTP_DIR; bye" "$HOST"
 
+      - name: Bundle check
+        run: '[ -f products.json ] && node tools/kit-check.js products.json || true'
+
       # copy of the processed catalog (public product data only) for testing site features
       - uses: actions/upload-artifact@v4
         if: hashFiles('products.json') != ''

@@ -157,6 +157,10 @@ header nav.open{display:flex}header nav a{padding:14px 4px;border-bottom:1px sol
 <style>
 .kits{padding-block:0 clamp(48px,7vw,80px)}
 .kitgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:16px;margin-top:20px}
+.kchips{display:flex;gap:8px;overflow-x:auto;padding:16px 2px 4px}
+.kchips button{flex:none;min-height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:600}
+.kchips button[aria-pressed=true]{background:var(--hot);border-color:var(--hot);color:#fff}
+.kit .theme{font-size:12px;font-weight:800;color:var(--gold)}
 .kit{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;display:flex;flex-direction:column;gap:10px}
 .kit h3{font-size:24px;margin:0}.kit p{margin:0;color:var(--mute);font-size:14px}
 .kit .row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
@@ -177,8 +181,10 @@ header nav.open{display:flex}header nav a{padding:14px 4px;border-bottom:1px sol
 .saverow{display:flex;justify-content:space-between;color:var(--gold);font-weight:700;margin-bottom:6px}
 </style>
 <section class="kits wrap" id="bundles">
-  <div class="head"><div><h2>Ready-made bundles</h2><p>Hand-matched sets that save you <span id="kit-pct"></span>% off. Or build your own: any 3 different products save 10%, and 5 or more save 15%.</p></div></div>
+  <div class="head"><div><h2>Ready-made bundles</h2><p>Over 50 hand-matched sets that save you <span id="kit-pct"></span>% off. Or build your own: any 3 different products save 10%, and 5 or more save 15%.</p></div></div>
+  <div class="kchips" id="kchips"></div>
   <div class="kitgrid" id="kitgrid"></div>
+  <div class="more"><button class="btn ghost" id="kmore">Show more bundles</button></div>
 </section>
 
 <style>
@@ -447,21 +453,53 @@ async function favSync(){if(!api)return;try{const d=await fetch(api,{credentials
 function showFavs(){cat='FAV';shown=CONFIG.pageSize;renderTop();renderGrid();$('#shop').scrollIntoView()}
 // ---------- Bundles: products that pair well ----------
 const has=(p,re)=>re.test(p.name);
+const LUBE=/\blubes?\b|lubric|glide/i;
 const PICK={
-  lube:p=>G(p)==='Lubes & wellness'&&has(p,/water/i)&&has(p,/\blubes?\b|lubric|glide/i),
-  anylube:p=>G(p)==='Lubes & wellness'&&has(p,/\blubes?\b|lubric|glide/i)&&!has(p,/electro/i),
+  lube:p=>G(p)==='Lubes & wellness'&&has(p,/water/i)&&has(p,LUBE),
+  silicone:p=>G(p)==='Lubes & wellness'&&has(p,/silicone/i)&&has(p,LUBE),
+  anylube:p=>G(p)==='Lubes & wellness'&&has(p,LUBE)&&!has(p,/electro|anal/i),
+  flavored:p=>has(p,/flavou?r|cherry|strawberry|vanilla|chocolate|mint|watermelon|pina|candy/i)&&has(p,LUBE),
+  warming:p=>has(p,/warm|tingl|cool|sensation/i)&&has(p,/\blubes?\b|lubric|gel|oil/i),
   analLube:p=>G(p)==='Lubes & wellness'&&has(p,/anal/i)&&has(p,/\blubes?\b|lubric|glide|gel/i),
+  arousal:p=>has(p,/arous|stimulat|clitoral (gel|cream)|orgasm(ic)? (gel|cream|balm)|pleasure (gel|balm)|tingl/i)&&G(p)==='Lubes & wellness',
+  delay:p=>has(p,/delay|desensiti|stamina|prolong|last longer/i),
   cleaner:p=>has(p,/toy clean|cleaner|cleaning/i)&&!has(p,/electro/i),
   douche:p=>has(p,/douche|enema|cleanstream/i),
-  harness:p=>has(p,/harness/i),
+  condoms:p=>has(p,/condom/i),
+  massage:p=>has(p,/massage (oil|candle|lotion|cream)|massage oil|body oil/i),
+  candle:p=>has(p,/candle/i),
+  edible:p=>has(p,/edible|candy|body (paint|frosting|dust|topping)|chocolate|gummy|lollipop|pasties/i),
+  game:p=>has(p,/game|dice|cards?\b|truth or dare|scratch/i),
+  party:p=>has(p,/bachelorette|party|pecker|straw|sash|tiara|veil/i),
+  bullet:p=>G(p)==='Vibrators'&&has(p,/bullet/i),
+  egg:p=>G(p)==='Vibrators'&&has(p,/\begg\b/i),
+  remote:p=>has(p,/remote|app[- ]controlled|wireless/i)&&/Vibrators|For her|Couples, games & gifts|Anal toys/.test(G(p)),
+  couple:p=>has(p,/couple|partner|we-?vibe|for two/i)&&/Vibrators|For her|For him|Couples, games & gifts/.test(G(p)),
+  rabbit:p=>G(p)==='Vibrators'&&has(p,/rabbit|dual/i),
+  wand:p=>G(p)==='Vibrators'&&has(p,/wand/i),
+  gspot:p=>has(p,/g-?spot/i)&&/Vibrators|Dildos & strap-ons|For her/.test(G(p)),
+  suction:p=>has(p,/suction|air pulse|clit(oral)? (stimulator|sucker|vibe)|pressure wave/i)&&!has(p,/cup/i),
+  kegel:p=>has(p,/kegel|ben ?wa|pleasure balls|love balls/i),
+  stroker:p=>G(p)==='For him'&&has(p,/stroker|masturbat|sleeve|pocket/i),
+  ring:p=>has(p,/cock ring|c-ring|penis ring|vibrating ring|ring vibe|\bring\b/i)&&/For him|Vibrators|Couples, games & gifts/.test(G(p)),
+  pump:p=>G(p)==='For him'&&has(p,/pump/i),
+  prostate:p=>has(p,/prostat/i),
+  plug:p=>G(p)==='Anal toys'&&has(p,/plug/i)&&has(p,/beginner|small|mini|starter|trainer|petite|slim/i),
+  plugAny:p=>G(p)==='Anal toys'&&has(p,/plug/i),
+  beads:p=>G(p)==='Anal toys'&&has(p,/beads?/i),
+  dildo:p=>G(p)==='Dildos & strap-ons'&&has(p,/dildo|dong/i)&&!has(p,/harness|strap/i),
+  realistic:p=>has(p,/realistic|lifelike|dual density|real feel|vixskin|cyberskin/i)&&has(p,/dildo|dong|cock\b/i),
+  harness:p=>has(p,/harness|strap-?on/i),
+  restraints:p=>has(p,/cuff|restrain|rope|tie\b|ties\b|bondage tape|tether|hogtie|bed restraint/i),
   blindfold:p=>has(p,/blindfold|eye mask|sleep mask/i),
-  massage:p=>has(p,/massage (oil|candle|lotion|cream)|massage oil|candle/i),
-  bullet:p=>G(p)==='Vibrators'&&has(p,/bullet|egg/i),
-  ring:p=>has(p,/cock ring|c-ring|vibrating ring|ring vibe/i),
-  couple:p=>has(p,/couple|remote/i)&&/Vibrators|For her|For him|Couples, games & gifts/.test(G(p)),
-  plug:p=>G(p)==='Anal toys'&&has(p,/plug/i)&&has(p,/beginner|small|mini|starter|trainer|petite/i),
-  stroker:p=>G(p)==='For him'&&has(p,/stroker|masturbat|sleeve/i),
-  herToy:p=>G(p)==='Vibrators'&&has(p,/wand|rabbit|g-?spot|clit|suction/i)
+  paddle:p=>has(p,/paddle|spank/i),
+  flogger:p=>has(p,/flogger|whip|crop|tickler|feather/i),
+  collar:p=>has(p,/collar|leash/i),
+  clamps:p=>has(p,/nipple clamp|clamps|nipple (chain|clip)/i),
+  tickler:p=>has(p,/feather|tickl/i),
+  lingerie:p=>G(p)==='Lingerie & wear'&&has(p,/teddy|babydoll|chemise|bra\b|bodysuit|lingerie|set|garter|bustier|corset|gown/i),
+  stockings:p=>has(p,/stocking|hosiery|thigh hi|fishnet|pantyhose|bodystocking/i),
+  costume:p=>has(p,/costume|role ?play|uniform|nurse|maid|police|schoolgirl|bunny/i)&&G(p)==='Lingerie & wear'
 };
 const PAIRS={'Vibrators':['lube','cleaner'],'Dildos & strap-ons':['lube','harness','cleaner'],'Anal toys':['analLube','douche','cleaner'],
   'For her':['lube','bullet'],'For him':['anylube','ring','cleaner'],'Bondage & fetish':['blindfold','massage'],'Lingerie & wear':['blindfold','massage'],
@@ -473,12 +511,71 @@ function pickFrom(key,seed,not){
   const span=Math.min(l.length,12);let h=0;for(const c of String(seed))h=(h*31+c.charCodeAt(0))>>>0;return l[h%span];
 }
 function recs(p){const out=[],not=new Set([p.sku]);for(const k of PAIRS[G(p)]||PAIRS.More){if(out.length>=2)break;const r=pickFrom(k,p.sku+k,not);if(r){out.push(r);not.add(r.sku)}}return out}
-const KITS=[['Beginner\'s bundle','A gentle first vibe, a water-based lube and a toy cleaner.',['bullet','lube','cleaner']],
-  ['Couples night','Something to share, a massage oil or candle, and a blindfold.',['couple','massage','blindfold']],
-  ['Her pleasure kit','A wand or rabbit favorite, water-based lube and toy cleaner.',['herToy','lube','cleaner']],
-  ['His pleasure kit','A stroker, a lube and a ring.',['stroker','anylube','ring']],
-  ['Anal starter','A beginner plug, anal lube and a gentle cleanser.',['plug','analLube','douche']]];
-function kits(){return KITS.map(([t,d,keys])=>{const not=new Set(),items=[];for(const k of keys){const r=pickFrom(k,t+k,not);if(!r)return null;items.push(r);not.add(r.sku)}return {t,d,items}}).filter(Boolean)}
+const KITS=[
+ // [name, theme, short description, [picks; "a|b" = first that's in stock]]
+ ['First Time Feels','Beginners','A gentle first vibe, water-based lube and toy cleaner.',['bullet|egg','lube','cleaner']],
+ ['Curious & Ready','Beginners','A classic rabbit, water-based lube and toy cleaner.',['rabbit','lube','cleaner']],
+ ['Starter Spark','Beginners','A pocket bullet, massage oil and toy cleaner.',['bullet','massage','cleaner']],
+ ['Hello, Pleasure','Beginners','A discreet egg vibe, water-based lube and toy cleaner.',['egg|bullet','lube','cleaner']],
+ ['Tiny But Mighty','Beginners','Small vibe, big feelings: bullet, flavored lube, cleaner.',['bullet','flavored|lube','cleaner']],
+ ['Back Door Beginner','Anal','A beginner plug, anal lube and a gentle cleanser.',['plug','analLube','douche|cleaner']],
+ ['Wand Wonderland','For her','A powerful wand, water-based lube and toy cleaner.',['wand','lube','cleaner']],
+ ['Rabbit Season','For her','A dual-action rabbit, silky lube and toy cleaner.',['rabbit','lube|silicone','cleaner']],
+ ['G Marks the Spot','For her','A curved G-spot toy, water-based lube and toy cleaner.',['gspot','lube','cleaner']],
+ ['Suction Seduction','For her','An air-pulse clit toy, arousal gel and toy cleaner.',['suction','arousal|lube','cleaner']],
+ ['Main Character Energy','For her','A wand, something lacy and a massage oil. Your night, your rules.',['wand|rabbit','lingerie','massage']],
+ ['Self-Love Sunday','Self-care','A wand, a candle and a massage oil for a slow solo evening.',['wand|rabbit','candle','massage']],
+ ['Solo Date Night','For her','A rabbit, a candle and water-based lube. Table for one.',['rabbit|wand','candle','lube']],
+ ['Kegel Queen','For her','Kegel balls, water-based lube and toy cleaner.',['kegel','lube','cleaner']],
+ ['Hot Girl Shift','For her','A rabbit, arousal gel and toy cleaner.',['rabbit|gspot','arousal|warming','cleaner']],
+ ['Treat Yourself','Self-care','A wand, a candle and massage oil. You earned it.',['wand','candle|massage','lube']],
+ ['Stroke of Genius','For him','A stroker, water-based lube and toy cleaner.',['stroker','lube','cleaner']],
+ ['The Long Game','For him','A stroker, a delay spray and a ring for staying power.',['stroker','delay','ring']],
+ ['Ring Leader','For him','A ring, a lube and toy cleaner.',['ring','anylube','cleaner']],
+ ['Pump It Up','For him','A pump, a lube and a ring.',['pump','anylube','ring']],
+ ['His Private Collection','For him','A stroker, a ring and a lube.',['stroker','ring','anylube']],
+ ['Prostate Pleasure Pack','For him','A prostate toy, anal lube and a gentle cleanser.',['prostate','analLube','douche|cleaner']],
+ ['Man Cave Must-Haves','For him','A stroker, a lube and condoms.',['stroker','anylube','condoms']],
+ ['Date Night In','Couples','A couples vibe, massage oil and a game to break the ice.',['couple|remote','massage','game']],
+ ['Lights Down, Volume Up','Couples','A remote vibe, a blindfold and lube.',['remote|couple','blindfold','lube']],
+ ['Pillow Talk','Couples','A couples vibe, a candle and a game.',['couple','candle','game']],
+ ['Remote Control Romance','Couples','A remote vibe, water-based lube and toy cleaner.',['remote','lube','cleaner']],
+ ['Weekend Getaway','Couples','A couples vibe, condoms and lube for the road.',['couple|bullet','condoms','lube']],
+ ['Spice It Up','Couples','A game, arousal gel and a blindfold.',['game','arousal|warming','blindfold']],
+ ['Anniversary After-Party','Couples','Something lacy, massage oil and a couples vibe.',['lingerie','massage','couple|ring']],
+ ['Do Not Disturb','Couples','A blindfold, restraints and massage oil.',['blindfold','restraints','massage']],
+ ['Honeymoon Phase','Couples','Lingerie, a candle and a couples vibe.',['lingerie','candle','couple|bullet']],
+ ['Game Night, Grown-Up Edition','Couples','Two games and a flavored lube.',['game','edible|party','flavored|lube']],
+ ['Tie Me Up, Tease Me Down','Kink','Restraints, a blindfold and a tickler.',['restraints','blindfold','tickler|flogger']],
+ ['Safe Word Starter','Kink','Restraints, a blindfold and a paddle for curious beginners.',['restraints','blindfold','paddle|flogger']],
+ ['Cheeky Discipline','Kink','A paddle, cuffs and massage oil for aftercare.',['paddle','restraints','massage']],
+ ['Collar Me Curious','Kink','A collar, restraints and a blindfold.',['collar','restraints','blindfold']],
+ ['Clamp Happy','Kink','Nipple clamps, a blindfold and massage oil.',['clamps','blindfold','massage']],
+ ['Bound to Please','Kink','Restraints, a blindfold and a couples vibe.',['restraints','blindfold','couple|bullet']],
+ ['Sensory Overload','Kink','A blindfold, a tickler and a candle.',['blindfold','tickler|flogger','candle']],
+ ['After Dark','Kink','A flogger, cuffs and a blindfold.',['flogger','restraints','blindfold']],
+ ['Power Play','Kink','A collar, a paddle and restraints.',['collar','paddle|flogger','restraints']],
+ ['Booty Call','Anal','A plug, anal lube and toy cleaner.',['plugAny','analLube','cleaner']],
+ ['Bead There, Done That','Anal','Anal beads, anal lube and a gentle cleanser.',['beads','analLube','douche|cleaner']],
+ ['Behind Closed Doors','Anal','A plug, beads and anal lube.',['plugAny','beads','analLube']],
+ ['Strapped & Ready','Toys','A harness, a dildo and water-based lube.',['harness','dildo','lube']],
+ ['The Real Deal','Toys','A realistic dildo, water-based lube and toy cleaner.',['realistic|dildo','lube','cleaner']],
+ ['Go Big or Go Home','Toys','A dildo, silky lube and toy cleaner.',['dildo','lube|silicone','cleaner']],
+ ['Pegging Party','Toys','A harness, a dildo and anal lube.',['harness','dildo','analLube|lube']],
+ ['Dressed to Undress','Lingerie','Lingerie, stockings and massage oil.',['lingerie','stockings','massage']],
+ ['Unwrap Me','Lingerie','Lingerie, a blindfold and a candle.',['lingerie','blindfold','candle']],
+ ['Costume Party for Two','Lingerie','A costume, cuffs and a game.',['costume','restraints','game']],
+ ['Lace & Lust','Lingerie','Lingerie, a candle and something edible.',['lingerie','candle','edible|flavored']],
+ ['Slow Burn','Self-care','A candle, massage oil and water-based lube.',['candle','massage','lube']],
+ ['Smooth Operator','Self-care','Silicone lube, water-based lube and toy cleaner.',['silicone','lube','cleaner']],
+ ['Clean Slate','Self-care','Toy cleaner, a gentle cleanser and condoms.',['cleaner','douche','condoms']],
+ ['Fresh & Flirty','Self-care','Condoms, flavored lube and arousal gel.',['condoms','flavored','arousal|warming']],
+ ['Taste Test','Couples','Flavored lube, something edible and a candle.',['flavored','edible','candle']],
+ ['Bachelorette Bash','Gifts','Party favors, a game and something edible.',['party','game','edible|flavored']],
+ ['Stocking Stuffer Sizzle','Gifts','A bullet, flavored lube and a game.',['bullet','flavored|lube','game']],
+ ['Gift-Wrapped Grin','Gifts','A rabbit, a candle and massage oil.',['rabbit|wand','candle','massage']]
+];
+function kits(){return KITS.map(([t,theme,d,keys])=>{const not=new Set(),items=[];for(const k of keys){let r=null;for(const alt of k.split('|')){r=pickFrom(alt,t+alt,not);if(r)break}if(!r)return null;items.push(r);not.add(r.sku)}return {t,theme,d,items}}).filter(Boolean)}
 function addMany(skus){const m=bySku();skus.forEach(k=>{if(m[k]&&m[k].stock!==0&&!cart[k])cart[k]=1});saveCart();openCart(true)}
 function bundlePrice(items){const bag=new Set(Object.keys(cart));items.forEach(p=>bag.add(p.sku));const pct=bundlePct(bag.size),list=items.reduce((a,p)=>a+p.price,0);return {pct,list,now:items.reduce((a,p)=>a+Math.round(p.price*(100-pct))/100,0)}}
 const GROUPS=[
@@ -496,6 +593,14 @@ const groupOf=p=>(GROUPS.find(([,r])=>r.test(p.name))||GROUPS.find(([,r])=>r.tes
 const G=p=>p._g||(p._g=groupOf(p));
 const side=$('#side'),catBtn=$('#cat-open');
 function setSide(on){side.classList.toggle('on',on);catBtn.setAttribute('aria-expanded',on);$('#scrim').classList.toggle('on',on||$('#drawer').classList.contains('on'))}
+let allKits=[],kTheme='All',kShown=8;
+function renderKits(){
+  const themes=['All',...[...new Set(allKits.map(k=>k.theme))]];
+  $('#kchips').innerHTML=themes.map(t=>`<button data-ktheme="${esc(t)}" aria-pressed="${t===kTheme}">${t==='All'?'All bundles':esc(t)} <small>${t==='All'?allKits.length:allKits.filter(k=>k.theme===t).length}</small></button>`).join('');
+  const l=allKits.filter(k=>kTheme==='All'||k.theme===kTheme);
+  $('#kitgrid').innerHTML=l.slice(0,kShown).map(k=>{const b=bundlePrice(k.items);return `<article class="kit"><span class="theme">${esc(k.theme)}</span><h3 data-nt>${esc(k.t)}</h3><p data-nt>${esc(k.d)}</p><div class="row3">${k.items.map(p=>`<div data-open="${esc(p.sku)}" title="${esc(p.name)}" data-nt>${thumb(p)}</div>`).join('')}</div><ul data-nt>${k.items.map(p=>`<li>${esc(p.name)}</li>`).join('')}</ul><div class="kp"><b>${money(b.now)}</b>${b.pct?`<s>${money(b.list)}</s><span class="bsave">${b.pct}% off</span>`:''}</div><button class="btn" data-kit="${esc(k.items.map(p=>p.sku).join('|'))}">Add bundle to bag</button></article>`}).join('');
+  $('#kmore').hidden=l.length<=kShown;
+}
 function renderTop(){
   const inStock=products.filter(p=>p.stock!==0);
   $('#st-count').textContent=inStock.length.toLocaleString();
@@ -521,8 +626,8 @@ function renderTop(){
   $('#shop-sub').textContent=`${products.length.toLocaleString()} products across ${ncat} categories.`;
   $('#sample-note').textContent=isSample?'Sample products shown. Import your supplier feed from the footer to load your real catalog.':'';
   for(const k in pool)delete pool[k];
-  const ks=kits();$('#bundles').hidden=!ks.length;$('#kit-pct').textContent=CONFIG.bundleTiers[3];
-  $('#kitgrid').innerHTML=ks.map(k=>{const b=bundlePrice(k.items);return `<article class="kit"><h3>${esc(k.t)}</h3><p>${esc(k.d)}</p><div class="row3">${k.items.map(p=>`<div data-open="${esc(p.sku)}" title="${esc(p.name)}" data-nt>${thumb(p)}</div>`).join('')}</div><ul data-nt>${k.items.map(p=>`<li>${esc(p.name)}</li>`).join('')}</ul><div class="kp"><b>${money(b.now)}</b>${b.pct?`<s>${money(b.list)}</s><span class="bsave">${b.pct}% off</span>`:''}</div><button class="btn" data-kit="${esc(k.items.map(p=>p.sku).join('|'))}">Add bundle to bag</button></article>`}).join('');
+  allKits=kits();$('#bundles').hidden=!allKits.length;$('#kit-pct').textContent=CONFIG.bundleTiers[3];
+  renderKits();
   tick();
 }
 function renderGrid(){
@@ -586,6 +691,8 @@ $('#why-list').innerHTML=[['box','Plain, unmarked packaging'],['truck',`Free shi
 document.addEventListener('click',e=>{
   const t=e.target;
   if(t.closest('[data-open]')){openProduct(t.closest('[data-open]').dataset.open);return}
+  if(t.closest('[data-ktheme]')){kTheme=t.closest('[data-ktheme]').dataset.ktheme;kShown=8;renderKits();return}
+  if(t.id==='kmore'){kShown+=12;renderKits();return}
   if(t.closest('[data-kit]')){addMany(t.closest('[data-kit]').dataset.kit.split('|'));return}
   if(t.closest('[data-fav]')){e.stopPropagation();const b=t.closest('[data-fav]');toggleFav(b.dataset.fav,b);return}
   if(t.closest('[data-add]')){e.stopPropagation();add(t.closest('[data-add]').dataset.add);return}
