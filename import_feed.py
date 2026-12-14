@@ -35,6 +35,9 @@ KEYS = {
 }
 
 
+STATS = {"n": 0, "map_eq_retail": 0, "map_lt_retail": 0, "markup_over_retail": 0}
+
+
 def load(src):
     if re.match(r"https?://", src):
         req = urllib.request.Request(src, headers={"User-Agent": "VelvetDrop-Importer/1.0"})
@@ -88,6 +91,12 @@ def parse(raw, products, markup):
             d = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html.unescape(pick("desc") or ""))).strip()
             p["desc"] = d if len(d) <= 900 else d[:900].rsplit(" ", 1)[0] + "…"
         retail, cost, sale, mapp = num(pick("retail")), num(pick("cost")), num(pick("sale")), num(pick("map"))
+        STATS["n"] += 1
+        if mapp and retail:
+            STATS["map_eq_retail"] += abs(mapp - retail) < 0.01
+            STATS["map_lt_retail"] += mapp < retail - 0.01
+        if cost and retail:
+            STATS["markup_over_retail"] += math.ceil(cost * (1 + markup / 100)) - 0.01 >= retail
         if retail or cost:
             price = sale or (math.ceil(cost * (1 + markup / 100)) - 0.01 if cost and cost != retail else retail)
             if retail and price > retail:
@@ -133,6 +142,7 @@ def main():
         out = [p for p in out if p.get("stock") != 0]
     for p in out:
         p.pop("_skip", None); p.pop("_disc", None)
+    print(f"Pricing check: {STATS}")
     print(f"In stock: {sum(1 for p in out if p.get('stock') != 0)}; with a discount: {sum(1 for p in out if p.get('compare'))}; categories: {len({p['cat'] for p in out})}")
     with open(a.out, "w", encoding="utf-8") as fh:
         json.dump(out, fh, ensure_ascii=False, separators=(",", ":"))
