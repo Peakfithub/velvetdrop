@@ -82,9 +82,9 @@ if ($tab === 'orders') {
     if ($qs !== '') { $sql .= ' AND (o.number LIKE ? OR u.email LIKE ? OR o.ship_name LIKE ? OR o.tracking LIKE ?)'; array_push($args, "%$qs%", "%$qs%", "%$qs%", "%$qs%"); }
     $s = db()->prepare($sql . ' ORDER BY o.id DESC LIMIT 200'); $s->execute($args);
     $rows = $s->fetchAll();
-    echo '<div class="card scroll"><table class="stack"><thead><tr><th>Order</th><th>Date</th><th>Customer</th><th>Total</th><th>Status</th><th>Tracking</th></tr></thead><tbody>';
-    foreach ($rows as $o) echo '<tr><td><a href="?tab=order&amp;id=' . (int)$o['id'] . '">' . h($o['number']) . '</a></td><td>' . h(date('M j', strtotime($o['created_at'] . ' UTC'))) . '</td><td>' . h($o['ship_name'] ?: $o['email']) . '</td><td>' . money((float)$o['total']) . '</td><td><span class="st ' . h($o['status']) . '">' . h(STATUSES[$o['status']]) . '</span></td><td>' . ($o['tracking'] ? h($o['carrier'] . ' ' . $o['tracking']) : '<a href="?tab=order&amp;id=' . (int)$o['id'] . '#ship">Add tracking</a>') . '</td></tr>';
-    if (!$rows) echo '<tr><td colspan="6" class="muted">No orders yet. They appear here as soon as a customer checks out.</td></tr>';
+    echo '<div class="card scroll"><table class="stack"><thead><tr><th>Order</th><th>Date</th><th>Customer</th><th>Total</th><th>Paid</th><th>Status</th><th>Tracking</th></tr></thead><tbody>';
+    foreach ($rows as $o) echo '<tr><td><a href="?tab=order&amp;id=' . (int)$o['id'] . '">' . h($o['number']) . '</a></td><td>' . h(date('M j', strtotime($o['created_at'] . ' UTC'))) . '</td><td>' . h($o['ship_name'] ?: $o['email']) . '</td><td>' . money((float)$o['total']) . '</td><td>' . ($o['paid_at'] ? '✓' : '—') . '</td><td><span class="st ' . h($o['status']) . '">' . h(STATUSES[$o['status']]) . '</span></td><td>' . ($o['tracking'] ? h($o['carrier'] . ' ' . $o['tracking']) : '<a href="?tab=order&amp;id=' . (int)$o['id'] . '#ship">Add tracking</a>') . '</td></tr>';
+    if (!$rows) echo '<tr><td colspan="7" class="muted">No orders yet. They appear here as soon as a customer checks out.</td></tr>';
     echo '</tbody></table></div>';
 }
 
@@ -101,7 +101,12 @@ if ($tab === 'order') {
     echo '<tr><td colspan="3" class="muted">Subtotal</td><td>' . money((float)$o['subtotal']) . '</td></tr><tr><td colspan="3" class="muted">Shipping</td><td>' . money((float)$o['shipping']) . '</td></tr><tr><td colspan="3"><b>Total</b></td><td><b>' . money((float)$o['total']) . '</b></td></tr></tbody></table></div>';
     echo '<div class="card"><h3>Ship to</h3><p>' . h($o['ship_name']) . '<br>' . h($o['ship_addr1']) . ($o['ship_addr2'] ? '<br>' . h($o['ship_addr2']) : '') . '<br>' . h($o['ship_city'] . ', ' . $o['ship_state'] . ' ' . $o['ship_zip']) . '<br>' . h($o['ship_country']) . '</p>'
        . '<p class="small muted">' . h($o['email']) . ($o['ship_phone'] ? ' · ' . h($o['ship_phone']) : '') . ' · placed ' . h(date('M j, Y g:i a', strtotime($o['created_at'] . ' UTC'))) . ' UTC</p>'
-       . '<a class="btn ghost sm" href="?tab=chat&amp;conv=' . (int)$conv['id'] . '">Message this customer</a></div></section>';
+       . '<a class="btn ghost sm" href="?tab=chat&amp;conv=' . (int)$conv['id'] . '">Message this customer</a></div>'
+       . '<div class="card"><h3>Payment</h3>' . ($o['paid_at']
+            ? '<p><span class="st delivered">Paid</span> ' . h(date('M j, Y g:i a', strtotime($o['paid_at'] . ' UTC'))) . ' UTC</p><p class="small muted">Stripe reference: ' . h($o['payment_ref']) . '</p>'
+              . (str_starts_with((string)$o['payment_ref'], 'pi_') ? '<a class="small" href="https://dashboard.stripe.com/payments/' . h($o['payment_ref']) . '" target="_blank" rel="noopener">Open in Stripe</a>' : '')
+            : '<p><span class="st awaiting_payment">Not paid</span></p><p class="small muted">' . (stripe_enabled() ? 'The customer can pay from their account with the Pay now button.' : 'Stripe isn\'t connected yet, so collect payment another way before shipping.') . '</p>')
+       . '</div></section>';
     echo '<aside><form method="post" class="card" id="ship">' . csrf_field() . '<input type="hidden" name="action" value="update_order"><input type="hidden" name="id" value="' . (int)$o['id'] . '"><h3>Shipping &amp; status</h3>'
        . '<label for="status">Status</label><select id="status" name="status">';
     foreach (STATUSES as $k => $v) echo '<option value="' . $k . '"' . ($o['status'] === $k ? ' selected' : '') . '>' . $v . '</option>';

@@ -26,6 +26,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 redirect($next);
             } catch (PDOException $e) { $err = 'An account with that email already exists. Sign in instead.'; }
         }
+    } elseif ($act === 'pay' && $u && stripe_enabled()) {
+        $s = db()->prepare("SELECT * FROM orders WHERE number=? AND user_id=? AND status='awaiting_payment' AND paid_at IS NULL");
+        $s->execute([(string)($_POST['order'] ?? ''), $u['id']]);
+        if ($o = $s->fetch()) {
+            if ($url = stripe_checkout_url($o, $u['email'])) redirect($url);
+            $err = 'The payment page could not be opened. Please try again in a minute, or message us below.';
+        }
     } elseif ($act === 'password' && $u) {
         $s = db()->prepare('SELECT pass FROM users WHERE id=?'); $s->execute([$u['id']]);
         if (!password_verify((string)($_POST['current'] ?? ''), (string)$s->fetchColumn())) $err = 'Current password is incorrect.';
@@ -84,8 +91,12 @@ foreach ($orders as $o) {
         $url = tracking_url($o['carrier'], $o['tracking']);
         echo '<div class="track"><span>' . h($o['carrier'] ?: 'Carrier') . '</span><b>' . h($o['tracking']) . '</b>'
            . ($url ? '<a class="btn sm" href="' . h($url) . '" target="_blank" rel="noopener">Track package</a>' : '') . '</div>';
+    } elseif ($o['status'] === 'awaiting_payment' && stripe_enabled()) {
+        echo '<form method="post" class="track">' . csrf_field() . '<input type="hidden" name="action" value="pay"><input type="hidden" name="order" value="' . h($o['number']) . '"><span>This order hasn\'t been paid yet.</span><button class="btn sm">Pay now</button></form>';
     } elseif ($o['status'] === 'awaiting_payment') {
         echo '<p class="small muted">We\'ve received your order. You\'ll get a tracking number here as soon as it ships.</p>';
+    } elseif ($o['paid_at'] && $o['status'] === 'processing') {
+        echo '<p class="small muted">Paid. We\'re packing your order now; your tracking number will appear here when it ships.</p>';
     }
     echo '<table class="small" style="margin-top:10px">';
     foreach ($items->fetchAll() as $it) echo '<tr><td>' . h($it['name']) . ' × ' . (int)$it['qty'] . '</td><td style="text-align:right">' . money($it['price'] * $it['qty']) . '</td></tr>';

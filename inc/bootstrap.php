@@ -47,6 +47,11 @@ CREATE TABLE IF NOT EXISTS login_attempts(key TEXT NOT NULL, at INTEGER NOT NULL
 CREATE INDEX IF NOT EXISTS ix_orders_user ON orders(user_id);
 CREATE INDEX IF NOT EXISTS ix_msg_conv ON messages(conv_id, id);
 SQL);
+    // later additions to the orders table
+    $cols = array_column($pdo->query('PRAGMA table_info(orders)')->fetchAll(), 'name');
+    foreach (['stripe_session' => 'TEXT', 'payment_ref' => 'TEXT', 'paid_at' => 'TEXT'] as $c => $t) {
+        if (!in_array($c, $cols, true)) $pdo->exec("ALTER TABLE orders ADD COLUMN $c $t");
+    }
     return $pdo;
 }
 
@@ -156,6 +161,79 @@ function tracking_url(?string $carrier, ?string $num): ?string {
 function send_mail(string $to, string $subject, string $body): void {
     $from = cfg('mail_from');
     @mail($to, $subject, $body, "From: " . cfg('store_name') . " <$from>\r\nReply-To: $from\r\nContent-Type: text/plain; charset=UTF-8");
+}
+
+// ---------- Stripe (keys live in inc/secrets.php on the server, written from GitHub secrets) ----------
+function secret(string $k): ?string {
+    static $s;
+    if ($s === null) { $f = __DIR__ . '/secrets.php'; $s = is_file($f) ? (array)(require $f) : []; }
+    return isset($s[$k]) && $s[$k] !== '' ? (string)$s[$k] : null;
+}
+function stripe_enabled(): bool { return (bool)secret('stripe_secret_key'); }
+
+function stripe_api(string $method, string $path, array $params = []): array {
+    $ch = curl_init('https://api.stripe.com/v1/' . $path . ($method === 'GET' && $params ? '?' . http_build_query($params) : ''));
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 30,
+        CURLOPT_USERPWD => secret('stripe_secret_key') . ':',
+        CURLOPT_HTTPHEADER => ['Stripe-Version: 2024-06-20'],
+    ]);
+    if ($method === 'POST') { curl_setopt($ch, CURLOPT_POST, true); curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($params)); }
+    $res = json_decode((string)curl_exec($ch), true) ?: ['error' => ['message' => curl_error($ch) ?: 'No response from Stripe']];
+    curl_close($ch);
+    return $res;
+}
+
+// Sends the shopper to Stripe's hosted payment page for an order. Returns the URL or null.
+function stripe_checkout_url(array $o, string $email): ?string {
+    $it = db()->prepare('SELECT * FROM order_items WHERE order_id=?'); $it->execute([$o['id']]);
+    $p = [
+        'mode' => 'payment',
+        'customer_email' => $email,
+        'client_reference_id' => $o['number'],
+        'metadata[order_id]' => $o['id'],
+        'payment_intent_data[metadata][order_number]' => $o['number'],
+        'success_url' => cfg('site_url') . '/account/checkout.php?placed=' . rawurlencode($o['number']) . '&session_id={CHECKOUT_SESSION_ID}',
+        'cancel_url' => cfg('site_url') . '/account/?unpaid=' . rawurlencode($o['number']) . '#o' . rawurlencode($o['number']),
+    ];
+    $i = 0;
+    foreach ($it->fetchAll() as $l) {
+        $p["line_items[$i][quantity]"] = $l['qty'];
+        $p["line_items[$i][price_data][currency]"] = strtolower(cfg('currency'));
+        $p["line_items[$i][price_data][unit_amount]"] = (int)round($l['price'] * 100);
+        $p["line_items[$i][price_data][product_data][name]"] = $l['name'];
+        $i++;
+    }
+    if ((float)$o['shipping'] > 0) {
+        $p["line_items[$i][quantity]"] = 1;
+        $p["line_items[$i][price_data][currency]"] = strtolower(cfg('currency'));
+        $p["line_items[$i][price_data][unit_amount]"] = (int)round($o['shipping'] * 100);
+        $p["line_items[$i][price_data][product_data][name]"] = 'Discreet shipping';
+    }
+    $s = stripe_api('POST', 'checkout/sessions', $p);
+    if (empty($s['url'])) { error_log('Stripe checkout error: ' . ($s['error']['message'] ?? 'unknown')); return null; }
+    db()->prepare('UPDATE orders SET stripe_session=? WHERE id=?')->execute([$s['id'], $o['id']]);
+    return $s['url'];
+}
+
+// Marks an order paid once Stripe confirms it (called from the webhook and the thank-you page).
+function stripe_confirm_session(string $sessionId): ?array {
+    $s = stripe_api('GET', 'checkout/sessions/' . rawurlencode($sessionId));
+    if (($s['payment_status'] ?? '') !== 'paid') return null;
+    $q = db()->prepare('SELECT o.*, u.email FROM orders o JOIN users u ON u.id=o.user_id WHERE o.stripe_session=?'); $q->execute([$sessionId]);
+    $o = $q->fetch();
+    if (!$o) return null;
+    if (!$o['paid_at']) {
+        db()->prepare("UPDATE orders SET paid_at=CURRENT_TIMESTAMP, payment_ref=?, status=CASE WHEN status='awaiting_payment' THEN 'processing' ELSE status END, updated_at=CURRENT_TIMESTAMP WHERE id=?")
+            ->execute([$s['payment_intent'] ?? $sessionId, $o['id']]);
+        send_mail(cfg('mail_from'), "Paid: order {$o['number']} (" . money((float)$o['total']) . ')', "Stripe payment received for {$o['number']} from {$o['email']}.
+
+Ship it: " . cfg('site_url') . "/admin/?tab=order&id={$o['id']}");
+        send_mail($o['email'], "Payment received for order {$o['number']}", "Thanks! We've received your payment for order {$o['number']} (" . money((float)$o['total']) . ").
+We'll post your tracking number in your account as soon as it ships: " . cfg('site_url') . "/account/
+");
+    }
+    return $o;
 }
 
 // ---------- chat ----------

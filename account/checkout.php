@@ -34,13 +34,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $pdo->commit();
         send_mail(cfg('mail_from'), "New order $number (" . money($sub + $shipping) . ')', "Order $number from {$u['email']}.\n\nOpen it: " . cfg('site_url') . "/admin/?tab=order&id=$oid");
         send_mail($u['email'], "We received your Velvet Drop order $number", "Thanks for your order!\n\nOrder: $number\nTotal: " . money($sub + $shipping) . "\n\nTrack it any time: " . cfg('site_url') . "/account/\n");
+        if (stripe_enabled()) {
+            $o = db()->query('SELECT * FROM orders WHERE id=' . $oid)->fetch();
+            if ($url = stripe_checkout_url($o, $u['email'])) redirect($url);
+            flash("Your order $number is saved, but the payment page couldn't open. Use Pay now below to try again.");
+            redirect('/account/#o' . urlencode($number));
+        }
         redirect('/account/checkout.php?placed=' . urlencode($number));
     }
 }
 
 page_start('Checkout');
 if (isset($_GET['placed'])) {
-    echo '<div class="auth"><h1>Order received</h1><p>Thanks! Your order <b>' . h($_GET['placed']) . '</b> is in. We\'ll be in touch in your account messages about payment, and your tracking number will appear in your account as soon as it ships.</p><a class="btn" href="/account/">Go to my account</a></div>';
+    $paid = (stripe_enabled() && !empty($_GET['session_id'])) ? stripe_confirm_session((string)$_GET['session_id']) : null;
+    echo '<div class="auth"><h1>' . ($paid ? 'Thank you, you\'re all set' : 'Order received') . '</h1><p>' . ($paid
+        ? 'Payment received for order <b>' . h($_GET['placed']) . '</b>. It ships in plain packaging, and your tracking number will appear in your account as soon as it\'s on its way.'
+        : 'Thanks! Your order <b>' . h($_GET['placed']) . '</b> is in. ' . (stripe_enabled() ? 'We\'re confirming your payment with the bank; your account will update shortly.' : 'We\'ll be in touch in your account messages about payment, and your tracking number will appear in your account as soon as it ships.'))
+        . '</p><a class="btn" href="/account/">Go to my account</a></div>';
     echo '<script>try{localStorage.removeItem("vd-cart")}catch(e){}</script>';
     page_end(); exit;
 }
@@ -61,8 +71,8 @@ echo '<form method="post" class="grid2" id="co">' . csrf_field() . '<input type=
    . '<div><label for="zip">ZIP</label><input id="zip" name="zip" required autocomplete="postal-code" value="' . h($a['zip'] ?? '') . '"></div></div>'
    . '<div class="row"><div><label for="country">Country</label><input id="country" name="country" autocomplete="country-name" value="' . h($a['country'] ?? 'United States') . '"></div>'
    . '<div><label for="phone">Phone (optional)</label><input id="phone" name="phone" type="tel" autocomplete="tel" value="' . h($a['phone'] ?? '') . '"></div></div></section>'
-   . '<aside class="card"><h3>Your bag</h3><table id="sum" class="small"></table><button class="btn" style="width:100%" id="place">Place order</button>'
-   . '<p class="small muted">Payment isn\'t taken online yet. After you place your order, we\'ll message you in your account with how to pay.</p></aside></form>';
+   . '<aside class="card"><h3>Your bag</h3><table id="sum" class="small"></table><button class="btn" style="width:100%" id="place">' . (stripe_enabled() ? 'Continue to secure payment' : 'Place order') . '</button>'
+   . '<p class="small muted">' . (stripe_enabled() ? 'You\'ll pay on Stripe\'s secure page. We never see or store your card details.' : 'Payment isn\'t taken online yet. After you place your order, we\'ll message you in your account with how to pay.') . '</p></aside></form>';
 ?>
 <script>
 (async () => {

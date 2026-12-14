@@ -104,12 +104,19 @@ def main():
     ap.add_argument("--markup", type=float, default=90, help="%% markup over wholesale cost (default 90)")
     ap.add_argument("--out", default="products.json")
     ap.add_argument("--in-stock-only", action="store_true")
+    ap.add_argument("--exclude", default=r"\bdvds?\b|blu-?ray|\bvideos?\b|\bmovies?\b|magazine",
+                    help="regex of categories/names to leave out (default: adult videos and magazines, which Stripe prohibits)")
     a = ap.parse_args()
     products = {}
     for src in [a.feed, *a.images]:
         print(f"Reading {re.sub(r'/feeds/[^/]+/[^/]+/', '/feeds/***/***/', src)}")
         parse(load(src), products, a.markup)
     out = [p for p in products.values() if p.get("name") and p.get("price", 0) > 0]
+    if a.exclude:
+        rx = re.compile(a.exclude, re.I)
+        before = len(out)
+        out = [p for p in out if not rx.search(f"{p.get('cat', '')} {p.get('name', '')}")]
+        print(f"Excluded {before - len(out)} adult video/magazine items")
     if a.in_stock_only:
         out = [p for p in out if p.get("stock") != 0]
     with open(a.out, "w", encoding="utf-8") as fh:

@@ -56,6 +56,19 @@ jobs:
           cp -r index.html logo assets account admin api inc sample-products.json _host/
           [ -f products.json ] && cp products.json _host/ || true
 
+      # Stripe keys (repository secrets STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET) are written to
+      # inc/secrets.php on velvetdrop.us only. The web server refuses to serve the inc folder.
+      - name: Add Stripe keys for velvetdrop.us
+        env:
+          SK: ${{ secrets.STRIPE_SECRET_KEY }}
+          WH: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
+        run: |
+          if [ -z "$SK" ]; then echo "No STRIPE_SECRET_KEY secret; checkout runs without online payment."; exit 0; fi
+          echo "$SK" | grep -Eq '^(sk|rk)_(test|live)_[A-Za-z0-9]+$' || { echo "STRIPE_SECRET_KEY doesn't look like a Stripe secret key (sk_live_... or sk_test_...)"; exit 1; }
+          [ -z "$WH" ] || echo "$WH" | grep -Eq '^whsec_[A-Za-z0-9]+$' || { echo "STRIPE_WEBHOOK_SECRET should start with whsec_"; exit 1; }
+          printf "<?php\nreturn ['stripe_secret_key' => '%s', 'stripe_webhook_secret' => '%s'];\n" "$SK" "$WH" > _host/inc/secrets.php
+          case "$SK" in sk_test_*|rk_test_*) echo "Stripe TEST mode keys installed.";; *) echo "Stripe LIVE keys installed.";; esac
+
       # Uploads the site to your own host (velvetdrop.us) when these repository secrets exist:
       #   FTP_SERVER, FTP_USERNAME, FTP_PASSWORD
       # Optional repository variable FTP_DIR to force the target folder (e.g. public_html).

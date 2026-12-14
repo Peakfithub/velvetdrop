@@ -40,3 +40,14 @@ These run on the PHP hosting at velvetdrop.us (not on the GitHub Pages preview).
 - `/admin/setup.php` – one-time creation of the first admin account with the setup code; switched off once an admin exists
 
 Adding a tracking number marks the order Shipped and (optionally) emails the customer and posts the tracking link in their chat.
+
+## Stripe payments
+
+1. In Stripe: **Developers → API keys**, copy the **Secret key** (start with `sk_test_...` to try it out, switch to `sk_live_...` when ready).
+2. In GitHub: **Settings → Secrets and variables → Actions → New repository secret** `STRIPE_SECRET_KEY`.
+3. In Stripe: **Developers → Webhooks → Add endpoint** `https://velvetdrop.us/api/stripe-webhook.php`, events `checkout.session.completed` and `checkout.session.async_payment_succeeded`. Copy its **Signing secret** (`whsec_...`) into a GitHub secret `STRIPE_WEBHOOK_SECRET`.
+4. Run the **Update catalog and deploy** workflow.
+
+Checkout then sends shoppers to Stripe's hosted payment page; paid orders move to Processing automatically. Unpaid orders get a **Pay now** button in the customer's account. Keys are written only to `inc/secrets.php` on the server, never to this repository.
+
+Stripe prohibits pornography and other adult media, so the feed importer leaves out DVDs, videos and magazines by default (`--exclude`).
