@@ -66,7 +66,11 @@ jobs:
         run: |
           if [ -z "$FTP_SERVER" ] || [ -z "$FTP_USERNAME" ]; then echo "No FTP secrets; skipping."; exit 0; fi
           sudo apt-get -qq update && sudo apt-get -qq install -y lftp >/dev/null
-          HOST="${FTP_SERVER#ftp://}"; HOST="${HOST#ftps://}"; HOST="${HOST%%/*}"
+          HOST=$(printf '%s' "$FTP_SERVER" | tr -d '[:space:]' | sed -E 's#^[a-zA-Z]+://##; s#/.*##; s#:[0-9]+$##' | tr 'A-Z' 'a-z')
+          case "$HOST" in
+            *.mysecurecloudhost.com|*.stableserver.net|*.whgi.net|whgi.net) echo "FTP_SERVER format: OK (server hostname)";;
+            *) echo "FTP_SERVER format: does NOT end in mysecurecloudhost.com / stableserver.net / whgi.net (dots: $(printf '%s' "$HOST" | tr -cd . | wc -c))";;
+          esac
           # Encrypted FTP with normal certificate checks. If this fails with a certificate error,
           # set FTP_SERVER to your host's server name (from cPanel) instead of the domain.
           SET="set ftp:ssl-allow true; set net:max-retries 2; set net:timeout 30"
