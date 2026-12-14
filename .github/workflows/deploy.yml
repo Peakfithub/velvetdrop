@@ -109,6 +109,14 @@ jobs:
           echo "Uploading to folder: $FTP_DIR"
           lftp -u "$FTP_USERNAME","$FTP_PASSWORD" -e "$SET; mirror -R --verbose=1 --parallel=4 _host $FTP_DIR; bye" "$HOST"
 
+      # copy of the processed catalog (public product data only) for testing site features
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('products.json') != ''
+        with:
+          name: catalog
+          path: products.json
+          retention-days: 5
+
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
