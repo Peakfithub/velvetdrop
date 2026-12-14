@@ -30,6 +30,7 @@ KEYS = {
     "brand": ["brand", "manufacturer", "vendor", "mfg", "maker"],
     "desc": ["description", "longdescription", "long_description", "details", "desc", "body"],
     "stock": ["in_stock", "stock", "qty", "quantity", "qtyavailable", "qty_available", "inventory", "instock", "available", "onhand"],
+    "weight": ["weight", "ship_weight", "shipping_weight", "item_weight"],
     "active": ["active", "status"],
     "discontinued": ["discontinued"],
 }
@@ -110,6 +111,9 @@ def parse(raw, products, markup):
             p["_skip"] = True
         if re.match(r"(1|y|yes|true)$", pick("discontinued") or "", re.I):
             p["_disc"] = True
+        w = num(pick("weight"))
+        if w:
+            p["weight"] = round(w, 2)
         s = pick("stock")
         if s is not None:
             p["stock"] = 99 if re.match(r"(y|yes|true|in)", s, re.I) else 0 if re.match(r"(n|no|false|out)", s, re.I) else int(num(s))

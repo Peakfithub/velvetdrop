@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -111,6 +111,27 @@ jobs:
 
       - name: Bundle check
         run: '[ -f products.json ] && node tools/kit-check.js products.json || true'
+
+      # Publishes a price list (catalog.csv) to the catalog-data branch for profit analysis.
+      - name: Save price list
+        run: |
+          [ -f products.json ] || exit 0
+          python3 - <<'PY'
+          import json, csv
+          rows = json.load(open('products.json'))
+          with open('/tmp/catalog.csv', 'w', newline='', encoding='utf-8') as f:
+              w = csv.writer(f)
+              w.writerow(['sku', 'name', 'brand', 'category', 'price', 'compare', 'stock', 'weight'])
+              for p in rows:
+                  w.writerow([p.get('sku'), p.get('name'), p.get('brand', ''), p.get('cat', ''), p.get('price'), p.get('compare', 0), p.get('stock', ''), p.get('weight', '')])
+          PY
+          git config user.name "velvetdrop-bot"; git config user.email "actions@users.noreply.github.com"
+          git fetch -q origin catalog-data || true
+          git switch -q --orphan catalog-data-tmp
+          git rm -rq --cached . >/dev/null 2>&1 || true
+          cp /tmp/catalog.csv catalog.csv
+          git add catalog.csv && git commit -qm "Price list $(date -u +%F)" && git push -qf origin HEAD:catalog-data
+          git switch -q -f main
 
       # copy of the processed catalog (public product data only) for testing site features
       - uses: actions/upload-artifact@v4
