@@ -15,20 +15,23 @@ Sex Toy Distributing example (use YOUR login/password from your account's Data F
 Local files work too:  python3 import_feed.py --feed xrproducts4.xml
 Run it on a schedule (e.g. a daily cron job) to keep prices and stock current.
 """
-import argparse, json, math, re, sys, urllib.request
+import argparse, html, json, math, re, sys, urllib.request
 import xml.etree.ElementTree as ET
 from collections import Counter
 
 KEYS = {
     "name": ["name", "title", "productname", "product_name", "itemname", "item_name", "description_short"],
     "sku": ["sku", "model", "itemnumber", "item_number", "itemno", "productid", "product_id", "code", "id", "partnumber", "upc"],
-    "retail": ["retail", "retailprice", "retail_price", "msrp", "listprice", "list_price", "map", "mapprice", "srp"],
+    "retail": ["suggested_retail", "retail", "retailprice", "retail_price", "msrp", "listprice", "list_price", "srp"],
+    "map": ["map", "mapprice", "map_price", "minimum_advertised_price"],
     "cost": ["wholesale", "wholesaleprice", "wholesale_price", "cost", "yourprice", "your_price", "dealerprice", "dealer_price", "price"],
     "sale": ["saleprice", "sale_price", "specialprice", "special_price"],
     "cat": ["category", "categories", "categoryname", "category_name", "cat", "type", "producttype", "department"],
     "brand": ["brand", "manufacturer", "vendor", "mfg", "maker"],
     "desc": ["description", "longdescription", "long_description", "details", "desc", "body"],
-    "stock": ["stock", "qty", "quantity", "qtyavailable", "qty_available", "inventory", "instock", "available", "onhand"],
+    "stock": ["in_stock", "stock", "qty", "quantity", "qtyavailable", "qty_available", "inventory", "instock", "available", "onhand"],
+    "active": ["active", "status"],
+    "discontinued": ["discontinued"],
 }
 
 
@@ -82,13 +85,20 @@ def parse(raw, products, markup):
         if not p.get("cat"):
             p["cat"] = re.split(r"[>|/,;]", pick("cat") or "")[0].strip() or "Other"
         if not p.get("desc"):
-            p["desc"] = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", pick("desc") or "")).strip()
-        retail, cost, sale = num(pick("retail")), num(pick("cost")), num(pick("sale"))
+            d = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html.unescape(pick("desc") or ""))).strip()
+            p["desc"] = d if len(d) <= 900 else d[:900].rsplit(" ", 1)[0] + "…"
+        retail, cost, sale, mapp = num(pick("retail")), num(pick("cost")), num(pick("sale")), num(pick("map"))
         if retail or cost:
             price = sale or (math.ceil(cost * (1 + markup / 100)) - 0.01 if cost and cost != retail else retail)
             if retail and price > retail:
                 price = retail
+            if mapp and price < mapp:
+                price = mapp  # never advertise below the supplier's minimum advertised price
             p["price"], p["compare"] = round(price, 2), (retail if retail > price else 0)
+        if pick("active") is not None and re.match(r"(0|n|no|false|inactive)$", pick("active"), re.I):
+            p["_skip"] = True
+        if re.match(r"(1|y|yes|true)$", pick("discontinued") or "", re.I):
+            p["_disc"] = True
         s = pick("stock")
         if s is not None:
             p["stock"] = 99 if re.match(r"(y|yes|true|in)", s, re.I) else 0 if re.match(r"(n|no|false|out)", s, re.I) else int(num(s))
@@ -104,21 +114,26 @@ def main():
     ap.add_argument("--markup", type=float, default=90, help="%% markup over wholesale cost (default 90)")
     ap.add_argument("--out", default="products.json")
     ap.add_argument("--in-stock-only", action="store_true")
-    ap.add_argument("--exclude", default=r"\bdvds?\b|blu-?ray|\bvideos?\b|\bmovies?\b|magazine",
-                    help="regex of categories/names to leave out (default: adult videos and magazines, which Stripe prohibits)")
+    ap.add_argument("--exclude", default=r"\bdvds?\b|blu-?ray|\bvideos?\b|\bmovies?\b|magazine|promotional material|store display|\bcatalogs?\b",
+                    help="regex of categories/names to leave out (default: adult videos and magazines, which Stripe prohibits, and store supplies)")
     a = ap.parse_args()
     products = {}
     for src in [a.feed, *a.images]:
         print(f"Reading {re.sub(r'/feeds/[^/]+/[^/]+/', '/feeds/***/***/', src)}")
         parse(load(src), products, a.markup)
-    out = [p for p in products.values() if p.get("name") and p.get("price", 0) > 0]
+    out = [p for p in products.values() if p.get("name") and p.get("price", 0) > 0 and not p.get("_skip")
+           and not (p.get("_disc") and p.get("stock") == 0)
+           and not re.search(r"\btest\b", f"{p['sku']} {p['name']}", re.I)]
     if a.exclude:
         rx = re.compile(a.exclude, re.I)
         before = len(out)
         out = [p for p in out if not rx.search(f"{p.get('cat', '')} {p.get('name', '')}")]
-        print(f"Excluded {before - len(out)} adult video/magazine items")
+        print(f"Excluded {before - len(out)} adult video/magazine items and store supplies")
     if a.in_stock_only:
         out = [p for p in out if p.get("stock") != 0]
+    for p in out:
+        p.pop("_skip", None); p.pop("_disc", None)
+    print(f"In stock: {sum(1 for p in out if p.get('stock') != 0)}; with a discount: {sum(1 for p in out if p.get('compare'))}; categories: {len({p['cat'] for p in out})}")
     with open(a.out, "w", encoding="utf-8") as fh:
         json.dump(out, fh, ensure_ascii=False, separators=(",", ":"))
     print(f"Wrote {len(out)} products to {a.out} ({len(products) - len(out)} skipped: no name or price)")
