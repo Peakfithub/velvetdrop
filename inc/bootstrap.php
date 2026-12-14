@@ -1,0 +1,202 @@
+<?php
+declare(strict_types=1);
+
+const APP_ROOT = __DIR__ . '/..';
+$CFG = require __DIR__ . '/config.php';
+
+// ---------- storage (SQLite in a folder the web server refuses to serve) ----------
+function data_dir(): string {
+    $d = APP_ROOT . '/data';
+    if (!is_dir($d)) { mkdir($d, 0750, true); }
+    if (!file_exists("$d/.htaccess")) {
+        file_put_contents("$d/.htaccess", "Require all denied\n<IfModule !mod_authz_core.c>\nDeny from all\n</IfModule>\n");
+    }
+    if (!file_exists("$d/index.html")) { file_put_contents("$d/index.html", ''); }
+    return $d;
+}
+
+function db(): PDO {
+    static $pdo;
+    if ($pdo) return $pdo;
+    $pdo = new PDO('sqlite:' . data_dir() . '/velvetdrop.sqlite', null, null, [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+    ]);
+    $pdo->exec('PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;');
+    $pdo->exec(<<<SQL
+CREATE TABLE IF NOT EXISTS users(
+  id INTEGER PRIMARY KEY, email TEXT UNIQUE NOT NULL COLLATE NOCASE, name TEXT NOT NULL DEFAULT '',
+  pass TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'customer', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS orders(
+  id INTEGER PRIMARY KEY, number TEXT UNIQUE NOT NULL, user_id INTEGER NOT NULL REFERENCES users(id),
+  status TEXT NOT NULL DEFAULT 'awaiting_payment', subtotal REAL NOT NULL, shipping REAL NOT NULL, total REAL NOT NULL,
+  ship_name TEXT, ship_addr1 TEXT, ship_addr2 TEXT, ship_city TEXT, ship_state TEXT, ship_zip TEXT, ship_country TEXT, ship_phone TEXT,
+  carrier TEXT, tracking TEXT, shipped_at TEXT, admin_note TEXT,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS order_items(
+  id INTEGER PRIMARY KEY, order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  sku TEXT NOT NULL, name TEXT NOT NULL, price REAL NOT NULL, qty INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS conversations(
+  id INTEGER PRIMARY KEY, user_id INTEGER UNIQUE NOT NULL REFERENCES users(id),
+  admin_unread INTEGER NOT NULL DEFAULT 0, cust_unread INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'open', updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS messages(
+  id INTEGER PRIMARY KEY, conv_id INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+  sender TEXT NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS login_attempts(key TEXT NOT NULL, at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS ix_orders_user ON orders(user_id);
+CREATE INDEX IF NOT EXISTS ix_msg_conv ON messages(conv_id, id);
+SQL);
+    return $pdo;
+}
+
+// ---------- sessions ----------
+$https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+session_name('vdsid');
+session_set_cookie_params(['lifetime' => 0, 'path' => '/', 'secure' => $https, 'httponly' => true, 'samesite' => 'Lax']);
+session_start();
+header('X-Frame-Options: DENY');
+header('X-Content-Type-Options: nosniff');
+header('Referrer-Policy: same-origin');
+
+function h($v): string { return htmlspecialchars((string)($v ?? ''), ENT_QUOTES, 'UTF-8'); }
+function money(float $n): string { return '$' . number_format($n, 2); }
+function cfg(string $k) { global $CFG; return $CFG[$k] ?? null; }
+function redirect(string $to): never { header("Location: $to"); exit; }
+function flash(?string $msg = null): ?string {
+    if ($msg !== null) { $_SESSION['flash'] = $msg; return null; }
+    $m = $_SESSION['flash'] ?? null; unset($_SESSION['flash']); return $m;
+}
+
+function csrf_token(): string {
+    if (empty($_SESSION['csrf'])) $_SESSION['csrf'] = bin2hex(random_bytes(32));
+    return $_SESSION['csrf'];
+}
+function csrf_field(): string { return '<input type="hidden" name="csrf" value="' . csrf_token() . '">'; }
+function csrf_check(): void {
+    $t = $_POST['csrf'] ?? $_SERVER['HTTP_X_CSRF'] ?? '';
+    if (!is_string($t) || !hash_equals(csrf_token(), $t)) { http_response_code(400); exit('Your session expired. Go back, refresh the page and try again.'); }
+}
+
+function current_user(): ?array {
+    if (empty($_SESSION['uid'])) return null;
+    static $u;
+    if ($u === null) {
+        $s = db()->prepare('SELECT id,email,name,role,created_at FROM users WHERE id=?');
+        $s->execute([$_SESSION['uid']]);
+        $u = $s->fetch() ?: false;
+    }
+    return $u ?: null;
+}
+function login_user(int $id): void { session_regenerate_id(true); $_SESSION['uid'] = $id; }
+function logout_user(): void { $_SESSION = []; session_regenerate_id(true); }
+
+// 5 failed sign-ins per 15 minutes per IP + email
+function throttled(string $email): bool {
+    $k = hash('sha256', ($_SERVER['REMOTE_ADDR'] ?? '') . '|' . strtolower($email));
+    db()->prepare('DELETE FROM login_attempts WHERE at < ?')->execute([time() - 900]);
+    $s = db()->prepare('SELECT COUNT(*) FROM login_attempts WHERE key=?'); $s->execute([$k]);
+    return (int)$s->fetchColumn() >= 5;
+}
+function note_failed_login(string $email): void {
+    $k = hash('sha256', ($_SERVER['REMOTE_ADDR'] ?? '') . '|' . strtolower($email));
+    db()->prepare('INSERT INTO login_attempts(key,at) VALUES(?,?)')->execute([$k, time()]);
+}
+
+function attempt_login(string $email, string $pass, ?string $role = null): ?string {
+    if (throttled($email)) return 'Too many attempts. Wait 15 minutes and try again.';
+    $s = db()->prepare('SELECT id,pass,role FROM users WHERE email=?'); $s->execute([trim($email)]);
+    $u = $s->fetch();
+    if (!$u || !password_verify($pass, $u['pass']) || ($role && $u['role'] !== $role)) {
+        note_failed_login($email); return 'Email or password is incorrect.';
+    }
+    if (password_needs_rehash($u['pass'], PASSWORD_DEFAULT)) {
+        db()->prepare('UPDATE users SET pass=? WHERE id=?')->execute([password_hash($pass, PASSWORD_DEFAULT), $u['id']]);
+    }
+    login_user((int)$u['id']);
+    return null;
+}
+
+// ---------- catalog (prices always come from the server, never the browser) ----------
+function catalog(): array {
+    static $c;
+    if ($c !== null) return $c;
+    $c = [];
+    foreach ([APP_ROOT . '/products.json', APP_ROOT . '/sample-products.json'] as $f) {
+        if (is_file($f) && ($j = json_decode((string)file_get_contents($f), true))) {
+            foreach ($j as $p) if (!empty($p['sku'])) $c[(string)$p['sku']] = $p;
+            if ($c) break;
+        }
+    }
+    return $c;
+}
+
+// ---------- orders & tracking ----------
+const STATUSES = [
+    'awaiting_payment' => 'Awaiting payment',
+    'processing'       => 'Processing',
+    'shipped'          => 'Shipped',
+    'delivered'        => 'Delivered',
+    'cancelled'        => 'Cancelled',
+];
+const CARRIERS = ['USPS', 'UPS', 'FedEx', 'DHL', 'Other'];
+
+function tracking_url(?string $carrier, ?string $num): ?string {
+    if (!$num) return null;
+    $n = rawurlencode(trim($num));
+    return match ($carrier) {
+        'USPS'  => "https://tools.usps.com/go/TrackConfirmAction?tLabels=$n",
+        'UPS'   => "https://www.ups.com/track?tracknum=$n",
+        'FedEx' => "https://www.fedex.com/fedextrack/?trknbr=$n",
+        'DHL'   => "https://www.dhl.com/us-en/home/tracking/tracking-express.html?tracking-id=$n",
+        default => null,
+    };
+}
+
+function send_mail(string $to, string $subject, string $body): void {
+    $from = cfg('mail_from');
+    @mail($to, $subject, $body, "From: " . cfg('store_name') . " <$from>\r\nReply-To: $from\r\nContent-Type: text/plain; charset=UTF-8");
+}
+
+// ---------- chat ----------
+function conversation_for(int $uid): array {
+    $s = db()->prepare('SELECT * FROM conversations WHERE user_id=?'); $s->execute([$uid]);
+    if ($c = $s->fetch()) return $c;
+    db()->prepare('INSERT INTO conversations(user_id) VALUES(?)')->execute([$uid]);
+    return conversation_for($uid);
+}
+function post_message(int $convId, string $sender, string $body): void {
+    $body = trim(mb_substr($body, 0, 4000));
+    if ($body === '') return;
+    db()->prepare('INSERT INTO messages(conv_id,sender,body) VALUES(?,?,?)')->execute([$convId, $sender, $body]);
+    $col = $sender === 'admin' ? 'cust_unread' : 'admin_unread';
+    db()->prepare("UPDATE conversations SET $col=$col+1, status='open', updated_at=CURRENT_TIMESTAMP WHERE id=?")->execute([$convId]);
+}
+
+// ---------- page shell ----------
+function page_start(string $title, string $area = 'account'): void {
+    $u = current_user();
+    $nav = '';
+    if ($area === 'admin' && $u && $u['role'] === 'admin') {
+        $unread = (int)db()->query('SELECT COALESCE(SUM(admin_unread),0) FROM conversations')->fetchColumn();
+        $tab = $_GET['tab'] ?? 'orders';
+        $items = ['orders' => 'Orders', 'chat' => 'Support chat' . ($unread ? " <b class=\"pill\">$unread</b>" : ''), 'customers' => 'Customers'];
+        foreach ($items as $k => $v) $nav .= '<a href="?tab=' . $k . '"' . ($tab === $k || ($k === 'orders' && $tab === 'order') ? ' aria-current="page"' : '') . ">$v</a>";
+        $nav .= '<a href="logout.php">Sign out</a>';
+    } elseif ($u) {
+        $nav = '<a href="/">Shop</a><a href="/account/">My account</a><a href="/account/logout.php">Sign out</a>';
+    } else {
+        $nav = '<a href="/">Shop</a>';
+    }
+    echo '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+       . '<title>' . h($title) . ' · ' . h(cfg('store_name')) . '</title><meta name="robots" content="noindex">'
+       . '<link rel="icon" href="/logo/velvet-drop-icon.svg" type="image/svg+xml">'
+       . '<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">'
+       . '<link rel="stylesheet" href="/assets/app.css"></head><body class="' . h($area) . '">'
+       . '<header><div class="wrap"><a class="logo" href="' . ($area === 'admin' ? '/admin/' : '/') . '"><img src="/logo/velvet-drop-logo-dark.svg" alt="Velvet Drop"></a>'
+       . ($area === 'admin' ? '<span class="tag">Admin</span>' : '') . '<nav>' . $nav . '</nav></div></header><main class="wrap">';
+    if ($m = flash()) echo '<p class="flash" role="status">' . h($m) . '</p>';
+}
+function page_end(): void {
+    echo '</main><footer class="wrap">© ' . date('Y') . ' ' . h(cfg('store_name')) . ' · Adults 18+ only</footer></body></html>';
+}

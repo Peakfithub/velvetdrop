@@ -29,3 +29,14 @@ To run the importer yourself: `python3 import_feed.py --feed xrproducts4.xml --m
 - `import_feed.py` – feed → `products.json` converter
 - `logo/` – logo (light and dark) and app icon, SVG and PNG
 - `.github/workflows/deploy.yml` – daily import + GitHub Pages deploy
+
+## Accounts, orders and admin (velvetdrop.us only)
+
+These run on the PHP hosting at velvetdrop.us (not on the GitHub Pages preview). Data is stored in `data/velvetdrop.sqlite` on the server, which the web server refuses to serve.
+
+- `/account/` – customers sign up, see orders with tracking, chat with support, change password
+- `/account/checkout.php` – turns the shopping bag into an order (prices are checked on the server)
+- `/admin/` – orders (status, carrier, tracking number, private notes), support chat inbox, customers
+- `/admin/setup.php` – one-time creation of the first admin account with the setup code; switched off once an admin exists
+
+Adding a tracking number marks the order Shipped and (optionally) emails the customer and posts the tracking link in their chat.

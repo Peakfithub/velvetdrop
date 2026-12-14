@@ -1,0 +1,158 @@
+<?php
+require __DIR__ . '/../inc/bootstrap.php';
+
+$u = current_user();
+$err = null;
+
+// ---------- sign in ----------
+if (!$u || $u['role'] !== 'admin') {
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        csrf_check();
+        $err = attempt_login((string)($_POST['email'] ?? ''), (string)($_POST['password'] ?? ''), 'admin');
+        if (!$err) redirect('/admin/');
+    }
+    $hasAdmin = (int)db()->query("SELECT COUNT(*) FROM users WHERE role='admin'")->fetchColumn() > 0;
+    page_start('Admin sign in', 'admin');
+    echo '<div class="auth"><h1>Admin sign in</h1>';
+    if (!$hasAdmin) echo '<p class="flash">No admin account exists yet. <a href="setup.php" style="color:inherit">Create one with your setup code</a>.</p>';
+    if ($err) echo '<p class="err" role="alert">' . h($err) . '</p>';
+    echo '<form method="post" class="card">' . csrf_field()
+       . '<label for="email">Email</label><input id="email" name="email" type="email" required autocomplete="username">'
+       . '<label for="password">Password</label><input id="password" name="password" type="password" required autocomplete="current-password">'
+       . '<button class="btn" style="width:100%">Sign in</button></form></div>';
+    page_end(); exit;
+}
+
+// ---------- actions ----------
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_check();
+    $act = $_POST['action'] ?? '';
+    if ($act === 'update_order') {
+        $id = (int)$_POST['id'];
+        $s = db()->prepare('SELECT o.*, u.email, u.name FROM orders o JOIN users u ON u.id=o.user_id WHERE o.id=?'); $s->execute([$id]);
+        $o = $s->fetch();
+        if ($o) {
+            $status = array_key_exists($_POST['status'] ?? '', STATUSES) ? $_POST['status'] : $o['status'];
+            $carrier = in_array($_POST['carrier'] ?? '', CARRIERS, true) ? $_POST['carrier'] : null;
+            $tracking = trim(mb_substr((string)($_POST['tracking'] ?? ''), 0, 60)) ?: null;
+            if ($tracking && in_array($status, ['awaiting_payment', 'processing'], true)) $status = 'shipped';
+            $shippedAt = $o['shipped_at'] ?: (in_array($status, ['shipped', 'delivered'], true) ? gmdate('Y-m-d H:i:s') : null);
+            db()->prepare('UPDATE orders SET status=?, carrier=?, tracking=?, shipped_at=?, admin_note=?, updated_at=CURRENT_TIMESTAMP WHERE id=?')
+                ->execute([$status, $carrier, $tracking, $shippedAt, trim((string)($_POST['admin_note'] ?? '')), $id]);
+            $newTracking = $tracking && $tracking !== $o['tracking'];
+            if ($newTracking && !empty($_POST['notify'])) {
+                $url = tracking_url($carrier, $tracking);
+                $msg = "Good news! Your order {$o['number']} has shipped in discreet packaging.\n\nCarrier: " . ($carrier ?: 'see tracking') . "\nTracking number: $tracking\n" . ($url ? "Track it: $url\n" : '');
+                post_message((int)conversation_for((int)$o['user_id'])['id'], 'admin', $msg);
+                send_mail($o['email'], "Your Velvet Drop order {$o['number']} has shipped", $msg . "\nSee all your orders: " . cfg('site_url') . "/account/\n");
+            }
+            flash('Order ' . $o['number'] . ' saved' . ($newTracking && !empty($_POST['notify']) ? ' and the customer was notified.' : '.'));
+        }
+        redirect('?tab=order&id=' . $id);
+    }
+    if ($act === 'conv_status') {
+        db()->prepare('UPDATE conversations SET status=? WHERE id=?')->execute([($_POST['status'] ?? '') === 'closed' ? 'closed' : 'open', (int)$_POST['conv']]);
+        redirect('?tab=chat&conv=' . (int)$_POST['conv']);
+    }
+}
+
+$tab = $_GET['tab'] ?? 'orders';
+page_start('Admin', 'admin');
+
+// ---------- orders ----------
+if ($tab === 'orders') {
+    $st = db()->query("SELECT
+        (SELECT COUNT(*) FROM orders WHERE status IN ('awaiting_payment','processing')) toship,
+        (SELECT COUNT(*) FROM orders WHERE status='shipped') transit,
+        (SELECT COALESCE(SUM(total),0) FROM orders WHERE status!='cancelled' AND created_at>=date('now','-30 day')) rev30,
+        (SELECT COUNT(*) FROM users WHERE role='customer') customers,
+        (SELECT COALESCE(SUM(admin_unread),0) FROM conversations) unread")->fetch();
+    echo '<h1>Orders</h1><div class="stats">'
+       . '<div><b>' . (int)$st['toship'] . '</b>Need shipping</div><div><b>' . (int)$st['transit'] . '</b>In transit</div>'
+       . '<div><b>' . money((float)$st['rev30']) . '</b>Sales, last 30 days</div><div><b>' . (int)$st['customers'] . '</b>Customers</div>'
+       . '<div><b>' . (int)$st['unread'] . '</b><a href="?tab=chat">Unread messages</a></div></div>';
+    $f = $_GET['status'] ?? '';
+    $qs = trim((string)($_GET['q'] ?? ''));
+    echo '<div class="tabs"><a href="?tab=orders"' . ($f === '' ? ' aria-current="page"' : '') . '>All</a>';
+    foreach (STATUSES as $k => $v) echo '<a href="?tab=orders&amp;status=' . $k . '"' . ($f === $k ? ' aria-current="page"' : '') . '>' . $v . '</a>';
+    echo '</div><form class="card" style="display:flex;gap:10px;padding:12px" method="get"><input type="hidden" name="tab" value="orders"><input type="hidden" name="status" value="' . h($f) . '"><input name="q" value="' . h($qs) . '" placeholder="Search order #, email, name or tracking"><button class="btn sm">Search</button></form>';
+    $sql = 'SELECT o.*, u.email FROM orders o JOIN users u ON u.id=o.user_id WHERE 1';
+    $args = [];
+    if (isset(STATUSES[$f])) { $sql .= ' AND o.status=?'; $args[] = $f; }
+    if ($qs !== '') { $sql .= ' AND (o.number LIKE ? OR u.email LIKE ? OR o.ship_name LIKE ? OR o.tracking LIKE ?)'; array_push($args, "%$qs%", "%$qs%", "%$qs%", "%$qs%"); }
+    $s = db()->prepare($sql . ' ORDER BY o.id DESC LIMIT 200'); $s->execute($args);
+    $rows = $s->fetchAll();
+    echo '<div class="card scroll"><table class="stack"><thead><tr><th>Order</th><th>Date</th><th>Customer</th><th>Total</th><th>Status</th><th>Tracking</th></tr></thead><tbody>';
+    foreach ($rows as $o) echo '<tr><td><a href="?tab=order&amp;id=' . (int)$o['id'] . '">' . h($o['number']) . '</a></td><td>' . h(date('M j', strtotime($o['created_at'] . ' UTC'))) . '</td><td>' . h($o['ship_name'] ?: $o['email']) . '</td><td>' . money((float)$o['total']) . '</td><td><span class="st ' . h($o['status']) . '">' . h(STATUSES[$o['status']]) . '</span></td><td>' . ($o['tracking'] ? h($o['carrier'] . ' ' . $o['tracking']) : '<a href="?tab=order&amp;id=' . (int)$o['id'] . '#ship">Add tracking</a>') . '</td></tr>';
+    if (!$rows) echo '<tr><td colspan="6" class="muted">No orders yet. They appear here as soon as a customer checks out.</td></tr>';
+    echo '</tbody></table></div>';
+}
+
+// ---------- single order ----------
+if ($tab === 'order') {
+    $s = db()->prepare('SELECT o.*, u.email, u.name FROM orders o JOIN users u ON u.id=o.user_id WHERE o.id=?'); $s->execute([(int)($_GET['id'] ?? 0)]);
+    $o = $s->fetch();
+    if (!$o) { echo '<p>Order not found. <a href="?tab=orders">Back to orders</a></p>'; page_end(); exit; }
+    $it = db()->prepare('SELECT * FROM order_items WHERE order_id=?'); $it->execute([$o['id']]);
+    $conv = conversation_for((int)$o['user_id']);
+    echo '<p><a href="?tab=orders">← All orders</a></p><h1>Order ' . h($o['number']) . ' <span class="st ' . h($o['status']) . '" style="font-family:Manrope;font-size:15px;vertical-align:middle">' . h(STATUSES[$o['status']]) . '</span></h1>';
+    echo '<div class="grid2"><section><div class="card"><h3>Items</h3><table><thead><tr><th>Item</th><th>SKU</th><th>Qty</th><th>Price</th></tr></thead><tbody>';
+    foreach ($it->fetchAll() as $i) echo '<tr><td>' . h($i['name']) . '</td><td>' . h($i['sku']) . '</td><td>' . (int)$i['qty'] . '</td><td>' . money($i['price'] * $i['qty']) . '</td></tr>';
+    echo '<tr><td colspan="3" class="muted">Subtotal</td><td>' . money((float)$o['subtotal']) . '</td></tr><tr><td colspan="3" class="muted">Shipping</td><td>' . money((float)$o['shipping']) . '</td></tr><tr><td colspan="3"><b>Total</b></td><td><b>' . money((float)$o['total']) . '</b></td></tr></tbody></table></div>';
+    echo '<div class="card"><h3>Ship to</h3><p>' . h($o['ship_name']) . '<br>' . h($o['ship_addr1']) . ($o['ship_addr2'] ? '<br>' . h($o['ship_addr2']) : '') . '<br>' . h($o['ship_city'] . ', ' . $o['ship_state'] . ' ' . $o['ship_zip']) . '<br>' . h($o['ship_country']) . '</p>'
+       . '<p class="small muted">' . h($o['email']) . ($o['ship_phone'] ? ' · ' . h($o['ship_phone']) : '') . ' · placed ' . h(date('M j, Y g:i a', strtotime($o['created_at'] . ' UTC'))) . ' UTC</p>'
+       . '<a class="btn ghost sm" href="?tab=chat&amp;conv=' . (int)$conv['id'] . '">Message this customer</a></div></section>';
+    echo '<aside><form method="post" class="card" id="ship">' . csrf_field() . '<input type="hidden" name="action" value="update_order"><input type="hidden" name="id" value="' . (int)$o['id'] . '"><h3>Shipping &amp; status</h3>'
+       . '<label for="status">Status</label><select id="status" name="status">';
+    foreach (STATUSES as $k => $v) echo '<option value="' . $k . '"' . ($o['status'] === $k ? ' selected' : '') . '>' . $v . '</option>';
+    echo '</select><label for="carrier">Carrier</label><select id="carrier" name="carrier"><option value="">Choose carrier</option>';
+    foreach (CARRIERS as $c) echo '<option' . ($o['carrier'] === $c ? ' selected' : '') . '>' . $c . '</option>';
+    echo '</select><label for="tracking">Tracking number</label><input id="tracking" name="tracking" value="' . h($o['tracking']) . '" autocomplete="off" placeholder="e.g. 9400 1000 0000 0000 0000 00">'
+       . '<label style="display:flex;gap:10px;align-items:center;font-weight:400"><input type="checkbox" name="notify" value="1" checked style="width:auto"> Email the customer and post it in their chat</label>'
+       . '<label for="note">Private note</label><textarea id="note" name="admin_note" placeholder="Supplier order #, payment reference…">' . h($o['admin_note']) . '</textarea>'
+       . '<button class="btn" style="width:100%">Save order</button>';
+    if ($o['tracking'] && ($url = tracking_url($o['carrier'], $o['tracking']))) echo '<p class="small"><a href="' . h($url) . '" target="_blank" rel="noopener">Open carrier tracking page</a></p>';
+    echo '<p class="small muted">Adding a tracking number marks the order as Shipped.</p></form></aside></div>';
+}
+
+// ---------- support chat inbox ----------
+if ($tab === 'chat') {
+    $show = $_GET['show'] ?? 'open';
+    $convs = db()->prepare("SELECT c.*, u.email, u.name, (SELECT body FROM messages m WHERE m.conv_id=c.id ORDER BY id DESC LIMIT 1) last_body
+        FROM conversations c JOIN users u ON u.id=c.user_id WHERE c.status=? AND EXISTS(SELECT 1 FROM messages m WHERE m.conv_id=c.id) ORDER BY c.admin_unread>0 DESC, c.updated_at DESC LIMIT 200");
+    $convs->execute([$show === 'closed' ? 'closed' : 'open']);
+    $convs = $convs->fetchAll();
+    $cur = (int)($_GET['conv'] ?? ($convs[0]['id'] ?? 0));
+    echo '<h1>Support chat</h1><div class="tabs"><a href="?tab=chat"' . ($show !== 'closed' ? ' aria-current="page"' : '') . '>Open</a><a href="?tab=chat&amp;show=closed"' . ($show === 'closed' ? ' aria-current="page"' : '') . '>Closed</a></div><div class="inbox"><nav class="card" style="padding:8px" aria-label="Conversations">';
+    foreach ($convs as $c) echo '<a class="conv" href="?tab=chat&amp;show=' . h($show) . '&amp;conv=' . (int)$c['id'] . '"' . ($cur === (int)$c['id'] ? ' aria-current="page"' : '') . '><b>' . h($c['name'] ?: $c['email']) . '</b>' . ($c['admin_unread'] ? ' <span class="pill">' . (int)$c['admin_unread'] . '</span>' : '') . '<div class="small muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' . h($c['last_body']) . '</div></a>';
+    if (!$convs) echo '<p class="muted small" style="padding:8px">No ' . ($show === 'closed' ? 'closed' : 'open') . ' conversations.</p>';
+    echo '</nav>';
+    if ($cur) {
+        $s = db()->prepare('SELECT c.*, u.email, u.name, u.id uid FROM conversations c JOIN users u ON u.id=c.user_id WHERE c.id=?'); $s->execute([$cur]);
+        if ($c = $s->fetch()) {
+            $oc = db()->prepare('SELECT id, number, status FROM orders WHERE user_id=? ORDER BY id DESC LIMIT 5'); $oc->execute([$c['uid']]);
+            echo '<section><div class="card" style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;padding:14px"><div><b>' . h($c['name'] ?: $c['email']) . '</b><div class="small muted">' . h($c['email']) . ' · ';
+            $links = array_map(fn($o) => '<a href="?tab=order&amp;id=' . (int)$o['id'] . '">' . h($o['number']) . '</a> (' . h(STATUSES[$o['status']]) . ')', $oc->fetchAll());
+            echo $links ? implode(', ', $links) : 'no orders yet';
+            echo '</div></div><form method="post">' . csrf_field() . '<input type="hidden" name="action" value="conv_status"><input type="hidden" name="conv" value="' . (int)$c['id'] . '"><input type="hidden" name="status" value="' . ($c['status'] === 'open' ? 'closed' : 'open') . '"><button class="btn ghost sm">' . ($c['status'] === 'open' ? 'Mark resolved' : 'Reopen') . '</button></form></div>';
+            echo '<div class="card chat" id="chat" data-api="/api/chat.php" data-csrf="' . csrf_token() . '" data-me="admin" data-conv="' . (int)$c['id'] . '"><div class="msgs" id="msgs" aria-live="polite"></div>'
+               . '<form class="send" id="send"><textarea id="body" required maxlength="4000" placeholder="Reply to ' . h($c['name'] ?: $c['email']) . '…" aria-label="Reply"></textarea><button class="btn">Send</button></form></div></section>';
+            echo '<script src="/assets/chat.js"></script>';
+        }
+    }
+    echo '</div>';
+}
+
+// ---------- customers ----------
+if ($tab === 'customers') {
+    $rows = db()->query("SELECT u.id, u.email, u.name, u.role, u.created_at, COUNT(o.id) n, COALESCE(SUM(CASE WHEN o.status!='cancelled' THEN o.total END),0) spent
+        FROM users u LEFT JOIN orders o ON o.user_id=u.id GROUP BY u.id ORDER BY u.id DESC LIMIT 500")->fetchAll();
+    echo '<h1>Customers</h1><div class="card scroll"><table class="stack"><thead><tr><th>Name</th><th>Email</th><th>Joined</th><th>Orders</th><th>Spent</th><th></th></tr></thead><tbody>';
+    foreach ($rows as $r) {
+        $cid = conversation_for((int)$r['id'])['id'];
+        echo '<tr><td>' . h($r['name'] ?: '—') . ($r['role'] === 'admin' ? ' <span class="tag">Admin</span>' : '') . '</td><td>' . h($r['email']) . '</td><td>' . h(date('M j, Y', strtotime($r['created_at'] . ' UTC'))) . '</td><td>' . (int)$r['n'] . '</td><td>' . money((float)$r['spent']) . '</td><td><a href="?tab=chat&amp;conv=' . (int)$cid . '">Message</a></td></tr>';
+    }
+    echo '</tbody></table></div>';
+}
+
+page_end();
