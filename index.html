@@ -588,12 +588,12 @@ function addMany(skus){const m=bySku();skus.forEach(k=>{if(m[k]&&m[k].stock!==0&
 function bundlePrice(items){const bag=new Set(Object.keys(cart));items.forEach(p=>bag.add(p.sku));const pct=bundlePct(bag.size),list=items.reduce((a,p)=>a+p.price,0);return {pct,list,now:items.reduce((a,p)=>a+Math.round(p.price*(100-pct))/100,0)}}
 const GROUPS=[
  ['Lubes & wellness',/\blubes?\b|lubric|cleanstream|douche|enema|toy clean|cleaner|condom|massage (oil|candle|lotion)|lotion|cream|desensitiz|delay|stimulant|arousal|pheromone|wellness|batter(y|ies)|bath|hygiene/i],
- ['Bondage & fetish',/electro|violet|bondage|restrain|cuff|collar|gag|whip|paddle|flogger|crop|cane|rod\b|blindfold|hood|muzzle|mask|chastity|cock and ball|ball stretch|big baller|master series|kink|fetish|bdsm|impact|dungeon|swing|furniture|machine|nipple|clamp|leather|locks?\b|spreader|tether|animal play|medical|cupping/i],
+ ['Bondage & fetish',/electro-?(sex|stim)|electrosex|e-?stim|violet wand|bondage|restrain|cuff|collar|gag|whip|paddle|flogger|crop|cane|rod\b|blindfold|hood|muzzle|mask|chastity|cock and ball|ball stretch|big baller|master series|kink|fetish|bdsm|impact|dungeon|swing|furniture|machine|nipple|clamp|leather|locks?\b|spreader|tether|animal play|medical|cupping/i],
+ ['For her',/female|kegel|ben ?wa|vaginal|breast|pussy pump|clitoral and pussy/i],
  ['Dildos & strap-ons',/dildo|dong|strap-?on|strap u|harness|creature|cockstar|realistic penis|curve toys|phallic/i],
+ ['For him',/scrot|testic|masturbat|stroker|sleeve|pussy|vagina|cock ring|c-ring|penis|extender|enlarg|pump|sexflesh|loadz|ball stretch/i],
  ['Vibrators',/vibrat|vibe\b|wand|bullet|rabbit|massager|personal massag|egg\b|g-?spot|clit|suction|remote|bloomgasm|shegasm|rechargeable sex/i],
  ['Anal toys',/anal|butt|plug|prostat|beads|rimmer|ass\b|booty|thumper/i],
- ['For her',/female|kegel|ben ?wa|vaginal|breast|pussy pump|clitoral and pussy/i],
- ['For him',/masturbat|stroker|sleeve|pussy|vagina|cock ring|c-ring|penis|extender|enlarg|pump|sexflesh|loadz|alpha-pro|jock|ball/i],
  ['Lingerie & wear',/lingerie|clothing|costume|pant(y|ies)|bra\b|stocking|hosiery|bodystocking|teddy|babydoll|garter|chemise|robe|dress|thong|boxer|brief/i],
  ['Couples, games & gifts',/couple|kit\b|bundle|game|gift|party|novelt|bachelor|candy|edible|dice|cards?\b|pecker|straw|hosed/i]
 ];
