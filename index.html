@@ -160,14 +160,16 @@ header nav.open{display:flex}header nav a{padding:14px 4px;border-bottom:1px sol
 .kit{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;display:flex;flex-direction:column;gap:10px}
 .kit h3{font-size:24px;margin:0}.kit p{margin:0;color:var(--mute);font-size:14px}
 .kit .row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.kit .row3 div{aspect-ratio:1;border-radius:12px;overflow:hidden;background:var(--bg2)}
+.kit .row3 div{aspect-ratio:1;border-radius:12px;overflow:hidden;background:var(--bg2);cursor:pointer}
+.kit .row3 img,.bimg img{width:100%;height:100%;object-fit:contain;background:#fff;display:block}
+.kit .row3 .ph svg,.bimg .ph svg{width:45%}
 .kit ul{margin:0;padding-left:18px;font-size:14px}.kit li{margin:2px 0}
 .kit .kp{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-top:auto}.kit .kp b{font-size:22px}.kit .kp s{color:var(--mute)}
 .bsave{background:var(--gold);color:#14070d;font-weight:800;font-size:12px;border-radius:999px;padding:2px 8px}
 .bundle{background:var(--bg2);border-radius:16px;padding:14px;margin:16px 0}
 .bundle h4{margin:0 0 2px;font-size:17px}.bundle .small{font-size:13px;color:var(--mute);margin:0 0 8px}
 .brow{display:grid;grid-template-columns:22px 44px minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 0;cursor:pointer}
-.brow input{width:20px;height:20px;accent-color:var(--hot)}.bimg{width:44px;height:44px;border-radius:8px;overflow:hidden;display:block}
+.brow input{width:20px;height:20px;accent-color:var(--hot)}.bimg{width:44px;height:44px;border-radius:8px;overflow:hidden;display:block;background:var(--bg2)}
 .bname{font-size:14px;line-height:1.3}
 .btot{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;margin:8px 0 4px}.btot b{font-size:20px}.btot s{color:var(--mute)}
 .bundle .btn{width:100%;margin-top:6px}
@@ -520,7 +522,7 @@ function renderTop(){
   $('#sample-note').textContent=isSample?'Sample products shown. Import your supplier feed from the footer to load your real catalog.':'';
   for(const k in pool)delete pool[k];
   const ks=kits();$('#bundles').hidden=!ks.length;$('#kit-pct').textContent=CONFIG.bundleTiers[3];
-  $('#kitgrid').innerHTML=ks.map(k=>{const b=bundlePrice(k.items);return `<article class="kit"><h3>${esc(k.t)}</h3><p>${esc(k.d)}</p><div class="row3">${k.items.map(p=>`<div>${thumb(p)}</div>`).join('')}</div><ul data-nt>${k.items.map(p=>`<li>${esc(p.name)}</li>`).join('')}</ul><div class="kp"><b>${money(b.now)}</b>${b.pct?`<s>${money(b.list)}</s><span class="bsave">${b.pct}% off</span>`:''}</div><button class="btn" data-kit="${esc(k.items.map(p=>p.sku).join('|'))}">Add bundle to bag</button></article>`}).join('');
+  $('#kitgrid').innerHTML=ks.map(k=>{const b=bundlePrice(k.items);return `<article class="kit"><h3>${esc(k.t)}</h3><p>${esc(k.d)}</p><div class="row3">${k.items.map(p=>`<div data-open="${esc(p.sku)}" title="${esc(p.name)}" data-nt>${thumb(p)}</div>`).join('')}</div><ul data-nt>${k.items.map(p=>`<li>${esc(p.name)}</li>`).join('')}</ul><div class="kp"><b>${money(b.now)}</b>${b.pct?`<s>${money(b.list)}</s><span class="bsave">${b.pct}% off</span>`:''}</div><button class="btn" data-kit="${esc(k.items.map(p=>p.sku).join('|'))}">Add bundle to bag</button></article>`}).join('');
   tick();
 }
 function renderGrid(){
@@ -583,6 +585,7 @@ $('#why-list').innerHTML=[['box','Plain, unmarked packaging'],['truck',`Free shi
 // ---------- events ----------
 document.addEventListener('click',e=>{
   const t=e.target;
+  if(t.closest('[data-open]')){openProduct(t.closest('[data-open]').dataset.open);return}
   if(t.closest('[data-kit]')){addMany(t.closest('[data-kit]').dataset.kit.split('|'));return}
   if(t.closest('[data-fav]')){e.stopPropagation();const b=t.closest('[data-fav]');toggleFav(b.dataset.fav,b);return}
   if(t.closest('[data-add]')){e.stopPropagation();add(t.closest('[data-add]').dataset.add);return}
