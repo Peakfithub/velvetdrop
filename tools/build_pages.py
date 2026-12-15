@@ -70,7 +70,7 @@ HEAD = """<!DOCTYPE html>
 <main class="wrap">
 """
 FOOT = """</main>
-<footer class="wrap"><nav class="seclinks">{links}</nav>© 2026 Velvet Drop · Adults 18+ only · Discreet shipping · <a href="/privacy.html">Privacy Policy</a> · <a href="/terms.html">Terms of Use</a></footer>
+<footer class="wrap"><nav class="seclinks">{links}</nav>© 2026 Velvet Drop · Adults 18+ only · Discreet shipping · <a href="/shipping-returns.html">Shipping &amp; Returns</a> · <a href="/contact.html">Contact</a> · <a href="/privacy.html">Privacy Policy</a> · <a href="/terms.html">Terms of Use</a></footer>
 <script src="/assets/pages.js" defer></script>
 </body>
 </html>
@@ -99,7 +99,8 @@ def crumbs(items):
         {"@type": "ListItem", "position": i + 1, "name": n, **({"item": SITE + u} if u else {})} for i, (n, u) in enumerate(items)]}
     return html_, ld
 
-urls = [(SITE + "/", "daily", "1.0"), (SITE + "/privacy.html", "yearly", "0.2"), (SITE + "/terms.html", "yearly", "0.2")]
+urls = [(SITE + "/", "daily", "1.0"), (SITE + "/shipping-returns.html", "monthly", "0.4"), (SITE + "/contact.html", "monthly", "0.4"),
+        (SITE + "/privacy.html", "yearly", "0.2"), (SITE + "/terms.html", "yearly", "0.2")]
 
 # ---------- product pages ----------
 by_group = {}
@@ -169,4 +170,4 @@ with open(os.path.join(out, "sitemap.xml"), "w", encoding="utf-8") as f:
     f.write("</urlset>\n")
 with open(os.path.join(out, "robots.txt"), "w", encoding="utf-8") as f:
     f.write(f"User-agent: *\nDisallow: /account/\nDisallow: /admin/\nDisallow: /api/\nDisallow: /inc/\nDisallow: /data/\nAllow: /\n\nSitemap: {SITE}/sitemap.xml\n")
-print(f"Built {len(products)} product pages, {len(urls) - len(products) - 3} listing pages, sitemap with {len(urls)} URLs")
+print(f"Built {len(products)} product pages, {len(urls) - len(products) - 5} listing pages, sitemap with {len(urls)} URLs")

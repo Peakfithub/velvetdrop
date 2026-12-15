@@ -50,16 +50,17 @@ jobs:
       - name: Package site
         run: |
           mkdir -p _site _host
-          cp -r index.html privacy.html terms.html logo assets .nojekyll _site/
+          cp -r index.html privacy.html terms.html shipping-returns.html contact.html logo assets .nojekyll _site/
           [ -f products.json ] && cp products.json _site/ || true
           # velvetdrop.us also gets the member area, admin and APIs (PHP)
-          cp -r index.html privacy.html terms.html logo assets account admin api inc sample-products.json _host/
+          cp -r index.html privacy.html terms.html shipping-returns.html contact.html logo assets account admin api inc sample-products.json _host/
           [ -f products.json ] && cp products.json _host/ || true
           # search-engine pages: product pages, category pages, sitemap and robots (velvetdrop.us only)
           [ -f products.json ] && python3 tools/build_pages.py products.json _host || true
+          [ -f products.json ] && python3 tools/build_feed.py products.json _host || true
           cp assets/pages.css assets/pages.js _host/assets/ 2>/dev/null || true
           # the GitHub Pages preview must not compete with velvetdrop.us in Google
-          sed -i 's|<meta charset="utf-8">|<meta charset="utf-8">\n<meta name="robots" content="noindex">|' _site/index.html _site/privacy.html _site/terms.html
+          sed -i 's|<meta charset="utf-8">|<meta charset="utf-8">\n<meta name="robots" content="noindex">|' _site/index.html _site/privacy.html _site/terms.html _site/shipping-returns.html _site/contact.html
 
       # Stripe keys (repository secrets STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET) are written to
       # inc/secrets.php on velvetdrop.us only. The web server refuses to serve the inc folder.

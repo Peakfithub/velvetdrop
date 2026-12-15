@@ -30,6 +30,7 @@ KEYS = {
     "brand": ["brand", "manufacturer", "vendor", "mfg", "maker"],
     "desc": ["description", "longdescription", "long_description", "details", "desc", "body"],
     "stock": ["in_stock", "stock", "qty", "quantity", "qtyavailable", "qty_available", "inventory", "instock", "available", "onhand"],
+    "upc": ["upc", "gtin", "ean", "barcode", "upc_code"],
     "weight": ["weight", "ship_weight", "shipping_weight", "item_weight"],
     "active": ["active", "status"],
     "discontinued": ["discontinued"],
@@ -57,6 +58,12 @@ def num(v):
         return float(re.sub(r"[^0-9.]", "", str(v or "")) or 0)
     except ValueError:
         return 0.0
+
+
+def gtin_ok(g):
+    d = [int(c) for c in g]
+    total = sum(x * (3 if i % 2 == 0 else 1) for i, x in enumerate(reversed(d[:-1])))
+    return (10 - total % 10) % 10 == d[-1]
 
 
 def parse(raw, products, markup):
@@ -111,6 +118,9 @@ def parse(raw, products, markup):
             p["_skip"] = True
         if re.match(r"(1|y|yes|true)$", pick("discontinued") or "", re.I):
             p["_disc"] = True
+        g = re.sub(r"\D", "", pick("upc") or "")
+        if len(g) in (8, 12, 13, 14) and gtin_ok(g):
+            p["gtin"] = g
         w = num(pick("weight"))
         if w:
             p["weight"] = round(w, 2)

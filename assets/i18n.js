@@ -90,6 +90,7 @@
     'Order received': 'Pedido recibido', "Thank you, you're all set": '¡Gracias, todo listo!', 'Go to my account': 'Ir a mi cuenta',
     // legal pages header/footer
     'Contact support': 'Contactar a soporte',
+    'Shipping & returns': 'Envíos y devoluciones', 'Shipping & Returns': 'Envíos y devoluciones', 'Contact': 'Contacto', 'Contact Us': 'Contáctanos',
     // product & category pages
     'View full product page': 'Ver la página completa del producto', 'Description': 'Descripción', 'You may also like': 'También te puede gustar',
     'Free shipping on orders over $49': 'Envío gratis en pedidos de más de $49', 'discount and free shipping already applied.': 'descuento y envío gratis ya aplicados.',
