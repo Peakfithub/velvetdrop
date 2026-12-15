@@ -56,24 +56,34 @@ jobs:
           cp -r index.html privacy.html terms.html shipping-returns.html contact.html logo assets account admin api inc sample-products.json _host/
           [ -f products.json ] && cp products.json _host/ || true
           # search-engine pages: product pages, category pages, sitemap and robots (velvetdrop.us only)
-          [ -f products.json ] && python3 tools/build_pages.py products.json _host || true
-          [ -f products.json ] && python3 tools/build_feed.py products.json _host || true
+          # generated pages are shipped as one zip (gen.zip) and unpacked on the server by api/unpack.php
+          mkdir -p _gen
+          [ -f products.json ] && python3 tools/build_pages.py products.json _gen || true
+          [ -f products.json ] && python3 tools/build_feed.py products.json _gen || true
+          if [ -d _gen/p ]; then (cd _gen && zip -qr ../gen.zip p c shop sitemap.xml robots.txt google-shopping.xml); ls -la gen.zip; fi
           cp assets/pages.css assets/pages.js _host/assets/ 2>/dev/null || true
           # the GitHub Pages preview must not compete with velvetdrop.us in Google
           sed -i 's|<meta charset="utf-8">|<meta charset="utf-8">\n<meta name="robots" content="noindex">|' _site/index.html _site/privacy.html _site/terms.html _site/shipping-returns.html _site/contact.html
 
-      # Stripe keys (repository secrets STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET) are written to
-      # inc/secrets.php on velvetdrop.us only. The web server refuses to serve the inc folder.
-      - name: Add Stripe keys for velvetdrop.us
+      # Server secrets, written to inc/secrets.php on velvetdrop.us only (the web server refuses to serve inc/):
+      #   - Stripe keys from repository secrets STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET (optional)
+      #   - a deploy token, derived from FTP_PASSWORD, that lets this workflow unpack gen.zip
+      - name: Server secrets
         env:
           SK: ${{ secrets.STRIPE_SECRET_KEY }}
           WH: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
         run: |
-          if [ -z "$SK" ]; then echo "No STRIPE_SECRET_KEY secret; checkout runs without online payment."; exit 0; fi
-          echo "$SK" | grep -Eq '^(sk|rk)_(test|live)_[A-Za-z0-9]+$' || { echo "STRIPE_SECRET_KEY doesn't look like a Stripe secret key (sk_live_... or sk_test_...)"; exit 1; }
-          [ -z "$WH" ] || echo "$WH" | grep -Eq '^whsec_[A-Za-z0-9]+$' || { echo "STRIPE_WEBHOOK_SECRET should start with whsec_"; exit 1; }
-          printf "<?php\nreturn ['stripe_secret_key' => '%s', 'stripe_webhook_secret' => '%s'];\n" "$SK" "$WH" > _host/inc/secrets.php
-          case "$SK" in sk_test_*|rk_test_*) echo "Stripe TEST mode keys installed.";; *) echo "Stripe LIVE keys installed.";; esac
+          if [ -n "$SK" ]; then
+            echo "$SK" | grep -Eq '^(sk|rk)_(test|live)_[A-Za-z0-9]+$' || { echo "STRIPE_SECRET_KEY doesn't look like a Stripe secret key (sk_live_... or sk_test_...)"; exit 1; }
+            [ -z "$WH" ] || echo "$WH" | grep -Eq '^whsec_[A-Za-z0-9]+$' || { echo "STRIPE_WEBHOOK_SECRET should start with whsec_"; exit 1; }
+            case "$SK" in sk_test_*|rk_test_*) echo "Stripe TEST mode keys installed.";; *) echo "Stripe LIVE keys installed.";; esac
+          else
+            echo "No STRIPE_SECRET_KEY secret; checkout runs without online payment."
+          fi
+          TOKEN=""
+          [ -n "$FTP_PASSWORD" ] && TOKEN=$(printf 'velvetdrop-unpack:%s' "$FTP_PASSWORD" | sha256sum | cut -c1-48)
+          printf "<?php\nreturn ['stripe_secret_key' => '%s', 'stripe_webhook_secret' => '%s', 'deploy_token' => '%s'];\n" "$SK" "$WH" "$TOKEN" > _host/inc/secrets.php
 
       # Uploads the site to your own host (velvetdrop.us) when these repository secrets exist:
       #   FTP_SERVER, FTP_USERNAME, FTP_PASSWORD
@@ -113,7 +123,13 @@ jobs:
           echo | timeout 20 openssl s_client -starttls ftp -connect "$HOST:21" -servername "$HOST" 2>/dev/null \
             | openssl x509 -noout -subject -ext subjectAltName 2>/dev/null | sed 's/^/   /' || true
           echo "Uploading to folder: $FTP_DIR"
-          lftp -u "$FTP_USERNAME","$FTP_PASSWORD" -e "$SET; mirror -R --verbose=1 --parallel=3 _host $FTP_DIR; bye" "$HOST"
+          lftp -u "$FTP_USERNAME","$FTP_PASSWORD" -e "$SET; mirror -R --verbose=1 --parallel=2 _host $FTP_DIR; bye" "$HOST"
+          if [ -f gen.zip ]; then
+            echo "Uploading generated pages (gen.zip) and unpacking them on the server"
+            lftp -u "$FTP_USERNAME","$FTP_PASSWORD" -e "$SET; mkdir -p -f $FTP_DIR/data; put gen.zip -o $FTP_DIR/data/gen.zip; bye" "$HOST"
+            TOKEN=$(printf 'velvetdrop-unpack:%s' "$FTP_PASSWORD" | sha256sum | cut -c1-48)
+            curl -fsS --retry 3 --max-time 300 -X POST --data-urlencode "token=$TOKEN" https://velvetdrop.us/api/unpack.php; echo
+          fi
 
       - name: Bundle check
         run: '[ -f products.json ] && node tools/kit-check.js products.json || true'
