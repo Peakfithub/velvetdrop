@@ -90,6 +90,10 @@
     'Order received': 'Pedido recibido', "Thank you, you're all set": '¡Gracias, todo listo!', 'Go to my account': 'Ir a mi cuenta',
     // legal pages header/footer
     'Contact support': 'Contactar a soporte',
+    // Free shipping deals
+    'Free shipping': 'Envío gratis', 'Free shipping deals': 'Ofertas con envío gratis', 'Free shipping deal:': 'Oferta con envío gratis:',
+    'Free discreet shipping': 'Envío discreto gratis', 'Big order bonus': 'Bono por pedido grande', 'Big order bonus:': 'Bono por pedido grande:',
+    'All deals': 'Todas las ofertas', 'Show more free shipping deals': 'Ver más ofertas con envío gratis', 'Show more bundles': 'Ver más paquetes', 'All bundles': 'Todos los paquetes',
     // Bundles
     'Bundles': 'Paquetes', 'Ready-made bundles': 'Paquetes listos', 'Bundle & save': 'Arma tu paquete y ahorra', 'Bundle & save:': 'Arma tu paquete y ahorra:',
     'Add bundle to bag': 'Añadir paquete a la bolsa', 'Together': 'Juntos',
@@ -114,6 +118,12 @@
   const esDate = d => d.replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{1,2}), (\d{4})/g, (m, mo, dd, yy) => `${dd} ${MONTHS[mo]} ${yy}`);
   const tES = s => ES[s];
   const ES_PATTERNS = [
+    [/^(\d+) deals$/, (m, a) => `${a} ofertas`],
+    [/^(\d+)% off and free shipping, already applied\.$/, (m, a) => `${a} % de descuento y envío gratis, ya aplicados.`],
+    [/^Spend (\$[\d,.]+) more for an extra$/, (m, a) => `Gasta ${a} más y obtén un`],
+    [/^Free discreet shipping on orders over (\$[\d,.]+) · Orders (\$[\d,.]+)\+ get an extra (\d+)% off$/, (m, a, b, c) => `Envío discreto gratis en pedidos de más de ${a} · Pedidos de ${b} o más obtienen ${c} % de descuento adicional`],
+    [/^(Bundle & save \+ Big order bonus|Big order bonus) \((\d+)% off\)$/, (m, a, b) => `${a.startsWith('Bundle') ? 'Paquete + bono por pedido grande' : 'Bono por pedido grande'} (${b} % de descuento)`],
+    [/^Premium picks at (\d+)% off, shipped free in plain packaging\. Spend (\$[\d,.]+) or more on anything else and get an extra (\d+)% off too\.$/, (m, a, b, c) => `Selección premium con ${a} % de descuento y envío gratis en empaque discreto. Gasta ${b} o más en otros productos y obtén ${c} % de descuento adicional.`],
     [/^Add (\d+) more different products to save$/, (m, a) => `Añade ${a} productos diferentes más para ahorrar`],
     [/^Bundle & save \((\d+)% off\)$/, (m, a) => `Ahorro por paquete (${a} % de descuento)`],
     [/^(\d+)% off$/, (m, a) => `${a} % de descuento`],

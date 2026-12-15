@@ -129,6 +129,10 @@ def main():
     ap.add_argument("--markup", type=float, default=90, help="%% markup over wholesale cost (default 90)")
     ap.add_argument("--out", default="products.json")
     ap.add_argument("--in-stock-only", action="store_true")
+    ap.add_argument("--deal-discount", type=float, default=30, help="%% off for free-shipping deals (0 turns them off)")
+    ap.add_argument("--wholesale-pct", type=float, default=37.5, help="your cost as %% of retail, used to spot free-shipping items")
+    ap.add_argument("--freeship-cost", type=float, default=99, help="supplier ships free when your cost is over this")
+    ap.add_argument("--deal-max-weight", type=float, default=30, help="skip heavier items (may ship freight)")
     ap.add_argument("--exclude", default=r"\bdvds?\b|blu-?ray|\bvideos?\b|\bmovies?\b|magazine|promotional material|store display|\bcatalogs?\b",
                     help="regex of categories/names to leave out (default: adult videos and magazines, which Stripe prohibits, and store supplies)")
     a = ap.parse_args()
@@ -146,6 +150,18 @@ def main():
         print(f"Excluded {before - len(out)} adult video/magazine items and store supplies")
     if a.in_stock_only:
         out = [p for p in out if p.get("stock") != 0]
+    # Free-shipping deals: items whose cost alone earns the supplier's free shipping get a discount
+    deals = 0
+    if a.deal_discount > 0:
+        for p in out:
+            cost = p["price"] * a.wholesale_pct / 100
+            if p.get("stock") != 0 and cost >= a.freeship_cost and 0 < p.get("weight", 0) < a.deal_max_weight:
+                msrp = max(p["price"], p.get("compare") or 0)
+                p["compare"] = msrp
+                p["price"] = round(p["price"] * (100 - a.deal_discount) / 100, 2)
+                p["deal"] = "freeship"
+                deals += 1
+    print(f"Free-shipping deals: {deals} products at {a.deal_discount:g}% off")
     for p in out:
         p.pop("_skip", None); p.pop("_disc", None)
     print(f"Pricing check: {STATS}")

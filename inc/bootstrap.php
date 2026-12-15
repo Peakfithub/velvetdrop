@@ -148,6 +148,13 @@ function bundle_pct(int $distinct): int {
     return $pct;
 }
 
+// Percent off for regular (non-deal) items: Bundle & save + Big order bonus.
+// Free-shipping deal items are already discounted and get no extra percentage.
+function order_discount_pct(int $distinct, float $listSubtotal): int {
+    $big = (array)cfg('big_order');
+    return bundle_pct($distinct) + ($listSubtotal >= (float)($big['min'] ?? INF) ? (int)($big['pct'] ?? 0) : 0);
+}
+
 // ---------- orders & tracking ----------
 const STATUSES = [
     'awaiting_payment' => 'Awaiting payment',

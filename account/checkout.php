@@ -21,10 +21,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     elseif (!$ship['name'] || !$ship['addr1'] || !$ship['city'] || !$ship['state'] || !$ship['zip']) $err = 'Please fill in your full shipping address.';
     else {
         // Bundle & save: 3+ different products get a percentage off each item (prices from the server catalog)
-        $pct = bundle_pct(count($lines));
+        $listAll = 0.0;
+        foreach ($lines as $l) $listAll += round((float)$l['p']['price'], 2) * $l['qty'];
+        $pct = order_discount_pct(count($lines), $listAll);
         $sub = 0.0; $list = 0.0;
         foreach ($lines as &$l) {
-            $l['unit'] = round((float)$l['p']['price'] * (100 - $pct) / 100, 2);
+            $lp = empty($l['p']['deal']) ? $pct : 0;
+            $l['unit'] = round((float)$l['p']['price'] * (100 - $lp) / 100, 2);
             $sub += $l['unit'] * $l['qty']; $list += round((float)$l['p']['price'], 2) * $l['qty'];
         }
         unset($l);
@@ -84,18 +87,19 @@ echo '<form method="post" class="grid2" id="co">' . csrf_field() . '<input type=
 ?>
 <script>
 (async () => {
-  const FREE = <?= (float)cfg('free_ship') ?>, FLAT = <?= (float)cfg('ship_flat') ?>, TIERS = <?= json_encode(cfg('bundle_tiers')) ?>;
+  const FREE = <?= (float)cfg('free_ship') ?>, FLAT = <?= (float)cfg('ship_flat') ?>, TIERS = <?= json_encode(cfg('bundle_tiers')) ?>, BIG = <?= json_encode(cfg('big_order')) ?>;
   let cart = {}; try { cart = JSON.parse(localStorage.getItem('vd-cart') || '{}') || {}; } catch (e) {}
   const P = await fetch('/api/prices.php?skus=' + encodeURIComponent(Object.keys(cart).join(','))).then(r => r.json()).catch(() => ({}));
   const m = n => n.toLocaleString('en-US', {style: 'currency', currency: 'USD'});
   const rows = Object.entries(cart).filter(([k, q]) => P[k] && q > 0);
-  const pct = Object.entries(TIERS).reduce((a, [n, p]) => rows.length >= +n ? Math.max(a, p) : a, 0);
-  const unit = k => Math.round(P[k].price * (100 - pct)) / 100;
+  const bpct = Object.entries(TIERS).reduce((a, [n, p]) => rows.length >= +n ? Math.max(a, p) : a, 0);
+  const listAll = rows.reduce((a, [k, q]) => a + P[k].price * q, 0), bonus = listAll >= BIG.min ? BIG.pct : 0, pct = bpct + bonus;
+  const unit = k => P[k].deal ? P[k].price : Math.round(P[k].price * (100 - pct)) / 100;
   const list = rows.reduce((a, [k, q]) => a + P[k].price * q, 0);
   const sub = rows.reduce((a, [k, q]) => a + unit(k) * q, 0), save = list - sub, ship = sub >= FREE || !sub ? 0 : FLAT;
   const t = document.getElementById('sum');
   t.innerHTML = rows.map(([k, q]) => '<tr><td></td><td style="text-align:right">' + m(P[k].price * q) + '</td></tr>').join('')
-    + (save > 0.004 ? '<tr><td class="muted">Bundle & save (' + pct + '% off)</td><td style="text-align:right;color:var(--ok)">−' + m(save) + '</td></tr>' : '')
+    + (save > 0.004 ? '<tr><td class="muted">' + (bonus && bpct ? 'Bundle & save + Big order bonus (' + pct + '% off)' : bonus ? 'Big order bonus (' + pct + '% off)' : 'Bundle & save (' + pct + '% off)') + '</td><td style="text-align:right;color:var(--ok)">−' + m(save) + '</td></tr>' : '')
     + '<tr><td class="muted">Shipping</td><td style="text-align:right">' + (ship ? m(ship) : 'Free') + '</td></tr><tr><td><b>Total</b></td><td style="text-align:right"><b>' + m(sub + ship) + '</b></td></tr>';
   rows.forEach(([k, q], i) => t.rows[i].cells[0].textContent = P[k].name + ' × ' + q);
   if (!rows.length) { t.innerHTML = '<tr><td>Your bag is empty. <a href="/">Keep shopping</a></td></tr>'; document.getElementById('place').disabled = true; }
