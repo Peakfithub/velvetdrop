@@ -133,7 +133,7 @@ def main():
     ap.add_argument("--wholesale-pct", type=float, default=37.5, help="your cost as %% of retail, used to spot free-shipping items")
     ap.add_argument("--freeship-cost", type=float, default=99, help="supplier ships free when your cost is over this")
     ap.add_argument("--deal-max-weight", type=float, default=30, help="skip heavier items (may ship freight)")
-    ap.add_argument("--exclude", default=r"\bdvds?\b|blu-?ray|\bvideos?\b|\bmovies?\b|magazine|promotional material|store display|\bcatalogs?\b",
+    ap.add_argument("--exclude", default=r"\bdvds?\b|blu-?ray|\bvideos?\b|\bmovies?\b|magazine|promotional material|store display|\bcatalogs?\b|display sign|pop display|(?<!with )(?<!digital )(?<!built-in )\bdisplay(\s*\(|\s+\d+ ?ct\b|$)|case of \d+",
                     help="regex of categories/names to leave out (default: adult videos and magazines, which Stripe prohibits, and store supplies)")
     a = ap.parse_args()
     products = {}

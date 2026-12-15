@@ -90,6 +90,10 @@
     'Order received': 'Pedido recibido', "Thank you, you're all set": '¡Gracias, todo listo!', 'Go to my account': 'Ir a mi cuenta',
     // legal pages header/footer
     'Contact support': 'Contactar a soporte',
+    // product & category pages
+    'View full product page': 'Ver la página completa del producto', 'Description': 'Descripción', 'You may also like': 'También te puede gustar',
+    'Free shipping on orders over $49': 'Envío gratis en pedidos de más de $49', 'discount and free shipping already applied.': 'descuento y envío gratis ya aplicados.',
+    'Home': 'Inicio', 'Breadcrumb': 'Ruta de navegación', 'Sold out': 'Agotado',
     // Free shipping deals
     'Free shipping': 'Envío gratis', 'Free shipping deals': 'Ofertas con envío gratis', 'Free shipping deal:': 'Oferta con envío gratis:',
     'Free discreet shipping': 'Envío discreto gratis', 'Big order bonus': 'Bono por pedido grande', 'Big order bonus:': 'Bono por pedido grande:',
@@ -118,6 +122,8 @@
   const esDate = d => d.replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{1,2}), (\d{4})/g, (m, mo, dd, yy) => `${dd} ${MONTHS[mo]} ${yy}`);
   const tES = s => ES[s];
   const ES_PATTERNS = [
+    [/^(\d+) products\. Every order ships discreetly in plain packaging\.$/, (m, a) => `${a} productos. Todos los pedidos se envían con discreción en empaque sin marcas.`],
+    [/^(\d+) products in (.+)\. Discreet shipping and secure checkout\.$/, (m, a, b) => `${a} productos en ${b}. Envío discreto y pago seguro.`],
     [/^(\d+) deals$/, (m, a) => `${a} ofertas`],
     [/^(\d+)% off and free shipping, already applied\.$/, (m, a) => `${a} % de descuento y envío gratis, ya aplicados.`],
     [/^Spend (\$[\d,.]+) more for an extra$/, (m, a) => `Gasta ${a} más y obtén un`],

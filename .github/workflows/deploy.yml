@@ -55,6 +55,11 @@ jobs:
           # velvetdrop.us also gets the member area, admin and APIs (PHP)
           cp -r index.html privacy.html terms.html logo assets account admin api inc sample-products.json _host/
           [ -f products.json ] && cp products.json _host/ || true
+          # search-engine pages: product pages, category pages, sitemap and robots (velvetdrop.us only)
+          [ -f products.json ] && python3 tools/build_pages.py products.json _host || true
+          cp assets/pages.css assets/pages.js _host/assets/ 2>/dev/null || true
+          # the GitHub Pages preview must not compete with velvetdrop.us in Google
+          sed -i 's|<meta charset="utf-8">|<meta charset="utf-8">\n<meta name="robots" content="noindex">|' _site/index.html _site/privacy.html _site/terms.html
 
       # Stripe keys (repository secrets STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET) are written to
       # inc/secrets.php on velvetdrop.us only. The web server refuses to serve the inc folder.
@@ -107,7 +112,7 @@ jobs:
           echo | timeout 20 openssl s_client -starttls ftp -connect "$HOST:21" -servername "$HOST" 2>/dev/null \
             | openssl x509 -noout -subject -ext subjectAltName 2>/dev/null | sed 's/^/   /' || true
           echo "Uploading to folder: $FTP_DIR"
-          lftp -u "$FTP_USERNAME","$FTP_PASSWORD" -e "$SET; mirror -R --verbose=1 --parallel=4 _host $FTP_DIR; bye" "$HOST"
+          lftp -u "$FTP_USERNAME","$FTP_PASSWORD" -e "$SET; mirror -R --verbose=1 --parallel=8 _host $FTP_DIR; bye" "$HOST"
 
       - name: Bundle check
         run: '[ -f products.json ] && node tools/kit-check.js products.json || true'
