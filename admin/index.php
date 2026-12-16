@@ -19,7 +19,8 @@ if (!$u || $u['role'] !== 'admin') {
     echo '<form method="post" class="card">' . csrf_field()
        . '<label for="email">Email</label><input id="email" name="email" type="email" required autocomplete="username">'
        . '<label for="password">Password</label><input id="password" name="password" type="password" required autocomplete="current-password">'
-       . '<button class="btn" style="width:100%">Sign in</button></form></div>';
+       . '<button class="btn" style="width:100%">Sign in</button>'
+       . '<p class="small" style="text-align:center;margin:12px 0 0"><a href="/account/reset.php">Forgot password?</a></p></form></div>';
     page_end(); exit;
 }
 

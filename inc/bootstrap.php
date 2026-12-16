@@ -50,6 +50,9 @@ CREATE TABLE IF NOT EXISTS messages(
 CREATE TABLE IF NOT EXISTS login_attempts(key TEXT NOT NULL, at INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS ix_orders_user ON orders(user_id);
 CREATE INDEX IF NOT EXISTS ix_msg_conv ON messages(conv_id, id);
+CREATE TABLE IF NOT EXISTS password_resets(
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash TEXT UNIQUE NOT NULL, expires_at INTEGER NOT NULL, used_at INTEGER);
 CREATE TABLE IF NOT EXISTS favorites(user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, sku TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id, sku));
 SQL);
     // later additions to the orders table
@@ -107,6 +110,15 @@ function throttled(string $email): bool {
     db()->prepare('DELETE FROM login_attempts WHERE at < ?')->execute([time() - 900]);
     $s = db()->prepare('SELECT COUNT(*) FROM login_attempts WHERE key=?'); $s->execute([$k]);
     return (int)$s->fetchColumn() >= 5;
+}
+// generic rate limit on the login_attempts table: $max actions per 15 minutes per IP + email + purpose
+function rate_limited(string $purpose, string $email, int $max): bool {
+    $k = hash('sha256', $purpose . '|' . ($_SERVER['REMOTE_ADDR'] ?? '') . '|' . strtolower(trim($email)));
+    db()->prepare('DELETE FROM login_attempts WHERE at < ?')->execute([time() - 900]);
+    $s = db()->prepare('SELECT COUNT(*) FROM login_attempts WHERE key=?'); $s->execute([$k]);
+    if ((int)$s->fetchColumn() >= $max) return true;
+    db()->prepare('INSERT INTO login_attempts(key,at) VALUES(?,?)')->execute([$k, time()]);
+    return false;
 }
 function note_failed_login(string $email): void {
     $k = hash('sha256', ($_SERVER['REMOTE_ADDR'] ?? '') . '|' . strtolower($email));

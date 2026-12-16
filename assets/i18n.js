@@ -48,6 +48,17 @@
     'You unlocked free discreet shipping': '¡Tienes envío discreto gratis!', 'Subtotal': 'Subtotal', 'Checkout': 'Finalizar compra',
     'This is the preview copy. Checkout and accounts work on velvetdrop.us.': 'Esta es una copia de vista previa. El pago y las cuentas funcionan en velvetdrop.us.',
     // account: sign in / register
+    // password reset
+    'Forgot password?': '¿Olvidaste tu contraseña?', 'Forgot your password?': '¿Olvidaste tu contraseña?',
+    "Enter the email you use for Velvet Drop and we'll send you a link to choose a new password.": 'Ingresa el correo que usas en Velvet Drop y te enviaremos un enlace para elegir una nueva contraseña.',
+    'Send reset link': 'Enviar enlace', 'Back to sign in': 'Volver a iniciar sesión', 'Check your email': 'Revisa tu correo',
+    "If an account exists for that email, we've sent a link to reset your password. It expires in 1 hour.": 'Si existe una cuenta con ese correo, te enviamos un enlace para restablecer tu contraseña. Vence en 1 hora.',
+    "Don't see it? Check your spam or junk folder, or": '¿No lo ves? Revisa tu carpeta de spam o correo no deseado, o', 'try again': 'inténtalo de nuevo',
+    'Choose a new password': 'Elige una nueva contraseña', 'New password': 'Nueva contraseña', 'Confirm new password': 'Confirma la nueva contraseña',
+    'Save new password': 'Guardar nueva contraseña', 'Reset password': 'Restablecer contraseña',
+    'This reset link has expired or was already used. Request a new one below.': 'Este enlace venció o ya se usó. Solicita uno nuevo abajo.',
+    "The two passwords don't match.": 'Las contraseñas no coinciden.',
+    "Your password has been updated and you're signed in.": 'Tu contraseña se actualizó y ya iniciaste sesión.',
     'Shop': 'Tienda', 'Sign in': 'Iniciar sesión', 'Sign out': 'Cerrar sesión', 'Welcome back': 'Bienvenido de nuevo',
     'Sign in to see your orders, tracking and support messages.': 'Inicia sesión para ver tus pedidos, el rastreo y los mensajes de soporte.',
     'Create account': 'Crear cuenta', 'Create an account': 'Crea una cuenta', 'Create your account': 'Crea tu cuenta',
