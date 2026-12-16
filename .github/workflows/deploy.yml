@@ -74,8 +74,19 @@ jobs:
           WH: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
         run: |
+          # tolerate stray spaces, line breaks and quotes from copy/paste
+          SK=$(printf '%s' "$SK" | tr -d " \t\r\n\"'")
+          WH=$(printf '%s' "$WH" | tr -d " \t\r\n\"'")
           if [ -n "$SK" ]; then
-            echo "$SK" | grep -Eq '^(sk|rk)_(test|live)_[A-Za-z0-9]+$' || { echo "STRIPE_SECRET_KEY doesn't look like a Stripe secret key (sk_live_... or sk_test_...)"; exit 1; }
+            if ! echo "$SK" | grep -Eq '^(sk|rk)_(test|live)_[A-Za-z0-9]+$'; then
+              case "$SK" in
+                pk_*) echo "STRIPE_SECRET_KEY holds the PUBLISHABLE key (pk_...). Use the SECRET key (sk_live_...) instead.";;
+                whsec_*) echo "STRIPE_SECRET_KEY holds the webhook signing secret (whsec_...). That belongs in STRIPE_WEBHOOK_SECRET; use sk_live_... here.";;
+                sk_*|rk_*) echo "STRIPE_SECRET_KEY starts right but looks cut off or has extra characters. Copy it again with the copy button.";;
+                *) echo "STRIPE_SECRET_KEY doesn't look like a Stripe secret key (should start with sk_live_). Length: ${#SK}";;
+              esac
+              exit 1
+            fi
             [ -z "$WH" ] || echo "$WH" | grep -Eq '^whsec_[A-Za-z0-9]+$' || { echo "STRIPE_WEBHOOK_SECRET should start with whsec_"; exit 1; }
             case "$SK" in sk_test_*|rk_test_*) echo "Stripe TEST mode keys installed.";; *) echo "Stripe LIVE keys installed.";; esac
           else
