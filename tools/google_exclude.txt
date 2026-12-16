@@ -1,0 +1,7 @@
+# SKUs left out of the Google Shopping feed (google-shopping.xml) only.
+# These stay for sale on velvetdrop.us. One SKU per line; text after # is a note.
+# Use for products Merchant Center rejects ("Prohibited adult content", "Promotional overlay on image").
+CN-07-0832-12   # Perfect Fuck Double Trouble BFFs Masturbator - Tan (prohibited adult content)
+CN-07-0206-12   # Mistress Sophia Pussy Stroke Flesh (prohibited adult content)
+CN1021-Light    # Enhancers Silicone Penis Extension Sleeve - Light (prohibited adult content)
+CN-09-0939-12   # JOCK Male Ass Masturbator with Posable Dildo (promotional overlay on image)

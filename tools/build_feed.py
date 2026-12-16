@@ -35,8 +35,16 @@ def clean(s, n):
     s = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", s or "")).strip()
     return s if len(s) <= n else s[:n].rsplit(" ", 1)[0]
 
-items, skipped = [], 0
+# products Google rejected: left out of this feed only (still sold on the site)
+EXCLUDE = set()
+_ex = os.path.join(os.path.dirname(os.path.abspath(__file__)), "google_exclude.txt")
+if os.path.exists(_ex):
+    EXCLUDE = {l.split("#", 1)[0].strip() for l in open(_ex, encoding="utf-8")} - {""}
+
+items, skipped, excluded = [], 0, 0
 for p in products:
+    if str(p.get("sku")) in EXCLUDE:
+        excluded += 1; continue
     imgs = [i for i in (p.get("images") or []) if i.startswith("http")]
     if not imgs or not p.get("price"):
         skipped += 1; continue
@@ -75,4 +83,4 @@ with open(os.path.join(out, "google-shopping.xml"), "w", encoding="utf-8") as fh
              f"<title>Velvet Drop</title><link>{SITE}</link><description>Velvet Drop adult toy store product feed</description>\n")
     fh.write("\n".join(items))
     fh.write("\n</channel></rss>\n")
-print(f"Google Shopping feed: {len(items)} products ({skipped} skipped without a photo or price)")
+print(f"Google Shopping feed: {len(items)} products ({skipped} skipped without a photo or price, {excluded} left out by tools/google_exclude.txt)")
