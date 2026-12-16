@@ -48,6 +48,8 @@
     'You unlocked free discreet shipping': '¡Tienes envío discreto gratis!', 'Subtotal': 'Subtotal', 'Checkout': 'Finalizar compra',
     'This is the preview copy. Checkout and accounts work on velvetdrop.us.': 'Esta es una copia de vista previa. El pago y las cuentas funcionan en velvetdrop.us.',
     // account: sign in / register
+    'All payments are securely processed by Pinservs LLC.': 'Todos los pagos son procesados de forma segura por Pinservs LLC.',
+    "You'll pay on Stripe's secure page. All payments are processed by Pinservs LLC, so that's the name you'll see when you pay. We never see or store your card details.": 'Pagarás en la página segura de Stripe. Todos los pagos son procesados por Pinservs LLC, así que ese es el nombre que verás al pagar. Nunca vemos ni guardamos los datos de tu tarjeta.',
     // password reset
     'Forgot password?': '¿Olvidaste tu contraseña?', 'Forgot your password?': '¿Olvidaste tu contraseña?',
     "Enter the email you use for Velvet Drop and we'll send you a link to choose a new password.": 'Ingresa el correo que usas en Velvet Drop y te enviaremos un enlace para elegir una nueva contraseña.',

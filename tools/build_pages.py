@@ -70,7 +70,7 @@ HEAD = """<!DOCTYPE html>
 <main class="wrap">
 """
 FOOT = """</main>
-<footer class="wrap"><nav class="seclinks">{links}</nav>© 2026 Velvet Drop · Adults 18+ only · Discreet shipping · <a href="/shipping-returns.html">Shipping &amp; Returns</a> · <a href="/contact.html">Contact</a> · <a href="/privacy.html">Privacy Policy</a> · <a href="/terms.html">Terms of Use</a></footer>
+<footer class="wrap"><nav class="seclinks">{links}</nav>© 2026 Velvet Drop · Adults 18+ only · Discreet shipping · All payments are securely processed by Pinservs LLC. · <a href="/shipping-returns.html">Shipping &amp; Returns</a> · <a href="/contact.html">Contact</a> · <a href="/privacy.html">Privacy Policy</a> · <a href="/terms.html">Terms of Use</a></footer>
 <script src="/assets/pages.js" defer></script>
 </body>
 </html>
