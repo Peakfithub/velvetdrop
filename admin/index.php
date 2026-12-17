@@ -161,4 +161,14 @@ if ($tab === 'customers') {
     echo '</tbody></table></div>';
 }
 
+// ---------- email list (15% welcome signups from the storefront) ----------
+if ($tab === 'subscribers') {
+    $rows = db()->query('SELECT email, created_at FROM subscribers ORDER BY id DESC LIMIT 2000')->fetchAll();
+    $total = (int)db()->query('SELECT COUNT(*) FROM subscribers')->fetchColumn();
+    echo '<h1>Email list</h1><p class="muted">' . $total . ' people signed up for the 15% welcome code on the storefront. Copy these into your email platform to send them their code.</p>'
+       . '<div class="card scroll"><table class="stack"><thead><tr><th>Email</th><th>Signed up</th></tr></thead><tbody>';
+    foreach ($rows as $r) echo '<tr><td>' . h($r['email']) . '</td><td>' . h(date('M j, Y', strtotime($r['created_at'] . ' UTC'))) . '</td></tr>';
+    echo '</tbody></table></div>';
+}
+
 page_end();

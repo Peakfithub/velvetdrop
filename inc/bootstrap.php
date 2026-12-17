@@ -54,6 +54,7 @@ CREATE TABLE IF NOT EXISTS password_resets(
   id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   token_hash TEXT UNIQUE NOT NULL, expires_at INTEGER NOT NULL, used_at INTEGER);
 CREATE TABLE IF NOT EXISTS favorites(user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, sku TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id, sku));
+CREATE TABLE IF NOT EXISTS subscribers(id INTEGER PRIMARY KEY, email TEXT UNIQUE NOT NULL COLLATE NOCASE, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
 SQL);
     // later additions to the orders table
     $cols = array_column($pdo->query('PRAGMA table_info(orders)')->fetchAll(), 'name');
@@ -289,7 +290,7 @@ function page_start(string $title, string $area = 'account'): void {
     if ($area === 'admin' && $u && $u['role'] === 'admin') {
         $unread = (int)db()->query('SELECT COALESCE(SUM(admin_unread),0) FROM conversations')->fetchColumn();
         $tab = $_GET['tab'] ?? 'orders';
-        $items = ['orders' => 'Orders', 'chat' => 'Support chat' . ($unread ? " <b class=\"pill\">$unread</b>" : ''), 'customers' => 'Customers'];
+        $items = ['orders' => 'Orders', 'chat' => 'Support chat' . ($unread ? " <b class=\"pill\">$unread</b>" : ''), 'customers' => 'Customers', 'subscribers' => 'Email list'];
         foreach ($items as $k => $v) $nav .= '<a href="?tab=' . $k . '"' . ($tab === $k || ($k === 'orders' && $tab === 'order') ? ' aria-current="page"' : '') . ">$v</a>";
         $nav .= '<a href="logout.php">Sign out</a>';
     } elseif ($u) {
