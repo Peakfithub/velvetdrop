@@ -11,7 +11,7 @@
     'This store sells adult products. You must be of legal age in your location to enter.': 'Esta tienda vende productos para adultos. Debes tener la mayoría de edad legal en tu lugar de residencia para entrar.',
     "Yes, I'm 18+": 'Sí, tengo 18+',
     'No, take me back': 'No, quiero salir',
-    'Deals': 'Ofertas', 'Shop all': 'Ver todo', 'Why us': 'Por qué nosotros', 'Track order': 'Rastrear pedido',
+    'Deals': 'Ofertas', 'Specials': 'Especiales', 'Shop all': 'Ver todo', 'Why us': 'Por qué nosotros', 'Track order': 'Rastrear pedido',
     'My account': 'Mi cuenta', 'Bag': 'Bolsa', 'Menu': 'Menú', 'Main menu': 'Menú principal', 'Open cart': 'Abrir bolsa',
     'Shop by category': 'Comprar por categoría', 'Track my order': 'Rastrear mi pedido', 'Help & support chat': 'Ayuda y chat de soporte',
     'Velvet Drop home': 'Inicio de Velvet Drop',
