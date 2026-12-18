@@ -20,7 +20,7 @@ To run the importer yourself: `python3 import_feed.py --feed xrproducts4.xml --m
 ## Still to connect before taking orders
 
 - **Checkout**: the Checkout button shows a notice. Connect an adult-friendly payment processor.
-- **Email signup**: connect the form to your email platform so subscribers get their 15% code.
+- **Email signup**: signups are saved on velvetdrop.us and listed under **Admin → Email list**. Copy them into your email platform so subscribers get their 15% code (checkout does not apply a welcome code yet).
 - **Store settings** (free-shipping threshold, markup, currency): the `CONFIG` line at the top of the script in `index.html`.
 
 ## Files
