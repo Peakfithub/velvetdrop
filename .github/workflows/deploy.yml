@@ -69,6 +69,16 @@ jobs:
           mkdir -p _host/members && cp members/.htaccess _host/members/
           if [ -f products.json ]; then
             pip install -q reportlab pillow && python3 tools/build_catalog.py products.json _host/members/velvet-drop-catalog.pdf || echo "::warning::Catalog PDF could not be built"
+            if [ -f _host/members/velvet-drop-catalog.pdf ] && pip install -q pymupdf; then
+              python3 - <<'PY' || true
+          import fitz, io
+          from PIL import Image
+          d = fitz.open("_host/members/velvet-drop-catalog.pdf")
+          for i, name in ((0, "catalog-cover.jpg"), (2, "catalog-page.jpg")):
+              im = Image.open(io.BytesIO(d[i].get_pixmap(dpi=110).tobytes("png"))).convert("RGB")
+              im.thumbnail((620, 820)); im.save("_host/assets/" + name, "JPEG", quality=80, optimize=True, progressive=True)
+          PY
+            fi
           fi
           if [ -d _gen/p ]; then (cd _gen && zip -qr ../gen.zip p c shop sitemap.xml robots.txt google-shopping.xml); ls -la gen.zip; fi
           cp assets/pages.css assets/pages.js _host/assets/ 2>/dev/null || true
