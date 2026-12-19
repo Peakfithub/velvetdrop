@@ -297,8 +297,8 @@ header nav.open{display:flex}header nav a{padding:14px 4px;border-bottom:1px sol
 </style>
 <section class="cta">
   <div class="wrap">
-    <div><h2>Get 15% off your first order</h2><p>Join the list for members-only drops. Unsubscribe anytime.</p></div>
-    <form id="news"><label class="sr" for="em">Email</label><input id="em" type="email" required placeholder="you@example.com"><button class="btn">Unlock 15% off</button><p id="news-msg" style="flex-basis:100%;margin:0"></p></form>
+    <div><h2>Get Discount from Retail Price Online</h2><p>Download our free members' catalog of hand-picked favorites with photos and suggested retail prices. Only registered members can download it, and your free account also joins our newsletter for members-only deals. Unsubscribe anytime.</p></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><a class="btn" href="/account/catalog.php" style="background:#fff;color:#1a0a12">📖 Create free account &amp; download catalog</a><a href="/account/?next=%2Faccount%2Fcatalog.php" style="color:#fff">Already a member? Sign in</a></div>
   </div>
 </section>
 
@@ -764,7 +764,6 @@ $('#q').oninput=$('#sort').onchange=()=>{shown=CONFIG.pageSize;renderGrid()};
 $('#more').onclick=()=>{shown+=CONFIG.pageSize*2;renderGrid()};
 $('#r-prev').onclick=()=>$('#rail').scrollBy({left:-$('#rail').clientWidth*.8,behavior:'smooth'});
 $('#r-next').onclick=()=>$('#rail').scrollBy({left:$('#rail').clientWidth*.8,behavior:'smooth'});
-$('#news').onsubmit=e=>{e.preventDefault();$('#news-msg').textContent='Thanks! Connect this form to your email platform so subscribers receive their code.'};
 $('#gate-yes').onclick=()=>{store.set('vd-age',true);$('#gate').hidden=true};
 if(store.get('vd-age',false)) $('#gate').hidden=true;
 $('#admin-open').onclick=()=>{$('#mk').value=CONFIG.markup;$('#amodal').classList.add('on')};

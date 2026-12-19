@@ -60,6 +60,11 @@ jobs:
           mkdir -p _gen
           [ -f products.json ] && python3 tools/build_pages.py products.json _gen || true
           [ -f products.json ] && python3 tools/build_feed.py products.json _gen || true
+          # members-only PDF catalog (served by account/catalog.php to signed-in members only)
+          mkdir -p _host/members && cp members/.htaccess _host/members/
+          if [ -f products.json ]; then
+            pip install -q reportlab pillow && python3 tools/build_catalog.py products.json _host/members/velvet-drop-catalog.pdf || echo "::warning::Catalog PDF could not be built"
+          fi
           if [ -d _gen/p ]; then (cd _gen && zip -qr ../gen.zip p c shop sitemap.xml robots.txt google-shopping.xml); ls -la gen.zip; fi
           cp assets/pages.css assets/pages.js _host/assets/ 2>/dev/null || true
           # the GitHub Pages preview must not compete with velvetdrop.us in Google
@@ -163,7 +168,12 @@ jobs:
           git switch -q --orphan catalog-data-tmp
           git rm -rq --cached . >/dev/null 2>&1 || true
           cp /tmp/catalog.csv catalog.csv
-          git add catalog.csv && git commit -qm "Price list $(date -u +%F)" && git push -qf origin HEAD:catalog-data
+          git add catalog.csv
+          # small preview images of the members' catalog (pages 1-4) for checking the layout
+          if [ -f _host/members/velvet-drop-catalog.pdf ] && pip install -q pymupdf; then
+            python3 -c "import fitz,sys; d=fitz.open(sys.argv[1]); [d[i].get_pixmap(dpi=60).save(f'catalog-preview-{i+1}.png') for i in range(min(4,len(d)))]; print('Catalog pages:', len(d))" _host/members/velvet-drop-catalog.pdf && git add catalog-preview-*.png || true
+          fi
+          git commit -qm "Price list $(date -u +%F)" && git push -qf origin HEAD:catalog-data
           git switch -q -f main
 
       # copy of the processed catalog (public product data only) for testing site features

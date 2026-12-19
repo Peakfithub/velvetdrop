@@ -60,6 +60,10 @@ SQL);
     foreach (['stripe_session' => 'TEXT', 'payment_ref' => 'TEXT', 'paid_at' => 'TEXT', 'discount' => 'REAL NOT NULL DEFAULT 0'] as $c => $t) {
         if (!in_array($c, $cols, true)) $pdo->exec("ALTER TABLE orders ADD COLUMN $c $t");
     }
+    $ucols = array_column($pdo->query('PRAGMA table_info(users)')->fetchAll(), 'name');
+    foreach (['newsletter' => 'INTEGER NOT NULL DEFAULT 0', 'catalog_downloads' => 'INTEGER NOT NULL DEFAULT 0'] as $c => $t) {
+        if (!in_array($c, $ucols, true)) $pdo->exec("ALTER TABLE users ADD COLUMN $c $t");
+    }
     return $pdo;
 }
 
@@ -95,7 +99,7 @@ function current_user(): ?array {
     if (empty($_SESSION['uid'])) return null;
     static $u;
     if ($u === null) {
-        $s = db()->prepare('SELECT id,email,name,role,created_at FROM users WHERE id=?');
+        $s = db()->prepare('SELECT id,email,name,role,created_at,newsletter FROM users WHERE id=?');
         $s->execute([$_SESSION['uid']]);
         $u = $s->fetch() ?: false;
     }

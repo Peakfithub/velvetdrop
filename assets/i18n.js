@@ -50,6 +50,11 @@
     // account: sign in / register
     'All payments are securely processed by Pinservs LLC.': 'Todos los pagos son procesados de forma segura por Pinservs LLC.',
     "You'll pay on Stripe's secure page. All payments are processed by Pinservs LLC, so that's the name you'll see when you pay. We never see or store your card details.": 'Pagarás en la página segura de Stripe. Todos los pagos son procesados por Pinservs LLC, así que ese es el nombre que verás al pagar. Nunca vemos ni guardamos los datos de tu tarjeta.',
+    'Get Discount from Retail Price Online': 'Obtén descuento sobre el precio de venta sugerido en línea',
+    "Download our free members' catalog of hand-picked favorites with photos and suggested retail prices. Only registered members can download it, and your free account also joins our newsletter for members-only deals. Unsubscribe anytime.": 'Descarga gratis nuestro catálogo para miembros con favoritos seleccionados, fotos y precios de venta sugeridos. Solo los miembros registrados pueden descargarlo, y tu cuenta gratuita también te suscribe a nuestro boletín con ofertas exclusivas. Cancela cuando quieras.',
+    '📖 Create free account & download catalog': '📖 Crea tu cuenta gratis y descarga el catálogo', 'Already a member? Sign in': '¿Ya eres miembro? Inicia sesión',
+    'Download catalog (PDF)': 'Descargar catálogo (PDF)', 'Newsletter': 'Boletín', 'Unsubscribe': 'Cancelar suscripción', 'Subscribe': 'Suscribirme',
+    "By creating an account you join the Velvet Drop newsletter for new arrivals and members-only deals. You can unsubscribe any time in your account or from any email.": 'Al crear una cuenta te unes al boletín de Velvet Drop con novedades y ofertas exclusivas para miembros. Puedes cancelar la suscripción cuando quieras desde tu cuenta o desde cualquier correo.',
     // password reset
     'Forgot password?': '¿Olvidaste tu contraseña?', 'Forgot your password?': '¿Olvidaste tu contraseña?',
     "Enter the email you use for Velvet Drop and we'll send you a link to choose a new password.": 'Ingresa el correo que usas en Velvet Drop y te enviaremos un enlace para elegir una nueva contraseña.',

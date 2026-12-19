@@ -24,6 +24,16 @@ if (!$u || $u['role'] !== 'admin') {
     page_end(); exit;
 }
 
+// ---------- newsletter export (CSV) ----------
+if (($_GET['export'] ?? '') === 'newsletter') {
+    header('Content-Type: text/csv; charset=utf-8');
+    header('Content-Disposition: attachment; filename="velvetdrop-newsletter-' . date('Y-m-d') . '.csv"');
+    $out = fopen('php://output', 'w');
+    fputcsv($out, ['email', 'name', 'joined', 'catalog_downloads']);
+    foreach (db()->query("SELECT email, name, created_at, catalog_downloads FROM users WHERE newsletter=1 AND role!='admin' ORDER BY id") as $r) fputcsv($out, [$r['email'], $r['name'], $r['created_at'], $r['catalog_downloads']]);
+    exit;
+}
+
 // ---------- actions ----------
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
@@ -153,7 +163,9 @@ if ($tab === 'chat') {
 if ($tab === 'customers') {
     $rows = db()->query("SELECT u.id, u.email, u.name, u.role, u.created_at, COUNT(o.id) n, COALESCE(SUM(CASE WHEN o.status!='cancelled' THEN o.total END),0) spent
         FROM users u LEFT JOIN orders o ON o.user_id=u.id GROUP BY u.id ORDER BY u.id DESC LIMIT 500")->fetchAll();
-    echo '<h1>Customers</h1><div class="card scroll"><table class="stack"><thead><tr><th>Name</th><th>Email</th><th>Joined</th><th>Orders</th><th>Spent</th><th></th></tr></thead><tbody>';
+    $subs = (int)db()->query("SELECT COUNT(*) FROM users WHERE newsletter=1 AND role!='admin'")->fetchColumn();
+    $dls = (int)db()->query("SELECT COALESCE(SUM(catalog_downloads),0) FROM users")->fetchColumn();
+    echo '<h1>Customers</h1><div class="card" style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><div style="flex:1"><b>' . $subs . '</b> newsletter subscribers · <b>' . $dls . '</b> catalog downloads</div><a class="btn ghost" href="?tab=customers&amp;export=newsletter">Download subscribers (CSV)</a></div><div class="card scroll"><table class="stack"><thead><tr><th>Name</th><th>Email</th><th>Joined</th><th>Orders</th><th>Spent</th><th></th></tr></thead><tbody>';
     foreach ($rows as $r) {
         $cid = conversation_for((int)$r['id'])['id'];
         echo '<tr><td>' . h($r['name'] ?: '—') . ($r['role'] === 'admin' ? ' <span class="tag">Admin</span>' : '') . '</td><td>' . h($r['email']) . '</td><td>' . h(date('M j, Y', strtotime($r['created_at'] . ' UTC'))) . '</td><td>' . (int)$r['n'] . '</td><td>' . money((float)$r['spent']) . '</td><td><a href="?tab=chat&amp;conv=' . (int)$cid . '">Message</a></td></tr>';
