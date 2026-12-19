@@ -201,7 +201,7 @@ class Catalog:
         c.drawCentredString(W / 2, py + ph - 52, CTA)
         c.setFillColor(white); c.setFont("Helvetica", 12)
         c.drawCentredString(W / 2, py + ph - 78, "Every price in this catalog is the suggested retail price.")
-        c.drawCentredString(W / 2, py + ph - 95, "Online: bundle 3+ items for 10% off, 5+ for 15% off, plus 30%-off deals.")
+        c.drawCentredString(W / 2, py + ph - 95, "Online: lower prices on many items, plus bundle savings of 10% on 3+ and 15% on 5+.")
         self.cta_button(W / 2 - 150, py + 22, 300, 40, "Shop now at velvetdrop.us", SITE)
         c.setFillColor(HexColor("#b99aa9")); c.setFont("Helvetica", 9)
         c.drawCentredString(W / 2, 58, "Discreet shipping in plain packaging  |  Free shipping on orders $49+  |  Adults 18+ only")
@@ -217,7 +217,7 @@ class Catalog:
         c.drawString(56, H - 120, "This catalog shows suggested retail prices. Shop on velvetdrop.us to get these discounts:")
         perks = [
             ("Bundle & save", "Mix any 3 different products for 10% off, or 5 or more for 15% off. The discount comes off the retail price automatically in your bag."),
-            ("Free-shipping deals", "Hand-picked deals at 30% off suggested retail, always shipped free. Products marked 'Save 30% online' in this catalog are on deal right now."),
+            ("Online prices below retail", "Many products sell online for less than suggested retail. Look for the pink 'Save %' tag in this catalog, plus free-shipping deals at 30% off."),
             ("Free shipping at $49", "Orders of $49 or more ship free, in plain packaging with no product names on the outside."),
             ("Big order bonus", "Orders of $265 or more at retail price get an extra 5% off on top of bundle savings."),
             ("Members-only newsletter", "Your account keeps you on our newsletter for new arrivals and deals. Unsubscribe any time."),
