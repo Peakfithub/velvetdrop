@@ -220,7 +220,7 @@ class Catalog:
             ("Online prices below retail", "Many products sell online for less than suggested retail. Look for the pink 'Save %' tag in this catalog, plus free-shipping deals at 30% off."),
             ("Free shipping at $49", "Orders of $49 or more ship free, in plain packaging with no product names on the outside."),
             ("Big order bonus", "Orders of $265 or more at retail price get an extra 5% off on top of bundle savings."),
-            ("Members-only newsletter", "Your account keeps you on our newsletter for new arrivals and deals. Unsubscribe any time."),
+            ("Members-only newsletter", "Tick the newsletter box in your account to get new arrivals and members-only deals. Unsubscribe any time."),
         ]
         y = H - 170
         for i, (t, d) in enumerate(perks, 1):
@@ -320,7 +320,7 @@ class Catalog:
         c.setFillColor(HexColor("#b99aa9")); c.setFont("Helvetica", 9)
         c.drawCentredString(W / 2, 74, "Prices shown are suggested retail and can change. Online prices and stock are updated daily.")
         c.drawCentredString(W / 2, 60, "For adults 18+ only. Velvet Drop is operated by Pinservs LLC, 17350 State Hwy 249, Ste 220, Houston, TX 77064.")
-        c.drawCentredString(W / 2, 46, "You received this catalog as a registered member. Manage newsletter emails in your account.")
+        c.drawCentredString(W / 2, 46, "You received this catalog as a registered member. Newsletter emails are optional and managed in your account.")
         c.showPage()
 
     def save(self):

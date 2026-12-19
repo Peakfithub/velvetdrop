@@ -29,8 +29,8 @@ if (($_GET['export'] ?? '') === 'newsletter') {
     header('Content-Type: text/csv; charset=utf-8');
     header('Content-Disposition: attachment; filename="velvetdrop-newsletter-' . date('Y-m-d') . '.csv"');
     $out = fopen('php://output', 'w');
-    fputcsv($out, ['email', 'name', 'joined', 'catalog_downloads']);
-    foreach (db()->query("SELECT email, name, created_at, catalog_downloads FROM users WHERE newsletter=1 AND role!='admin' ORDER BY id") as $r) fputcsv($out, [$r['email'], $r['name'], $r['created_at'], $r['catalog_downloads']]);
+    fputcsv($out, ['email', 'name', 'joined', 'opted_in_at', 'opt_in_ip', 'catalog_downloads']);
+    foreach (db()->query("SELECT email, name, created_at, newsletter_at, newsletter_ip, catalog_downloads FROM users WHERE newsletter=1 AND role!='admin' ORDER BY id") as $r) fputcsv($out, [$r['email'], $r['name'], $r['created_at'], $r['newsletter_at'], $r['newsletter_ip'], $r['catalog_downloads']]);
     exit;
 }
 
@@ -61,6 +61,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         redirect('?tab=order&id=' . $id);
     }
+    if ($act === 'brevo_list') {
+        $id = (int)($_POST['list'] ?? 0);
+        if (($_POST['list'] ?? '') === 'new') {
+            $folders = brevo_api('GET', 'contacts/folders?limit=1');
+            $folder = (int)($folders['data']['folders'][0]['id'] ?? 0);
+            if (!$folder) { $f = brevo_api('POST', 'contacts/folders', ['name' => 'Velvet Drop']); $folder = (int)($f['data']['id'] ?? 0); }
+            $r = brevo_api('POST', 'contacts/lists', ['name' => 'Velvet Drop members', 'folderId' => $folder]);
+            $id = (int)($r['data']['id'] ?? 0);
+            if (!$id) { flash('Brevo could not create the list: ' . ($r['error'] ?: 'HTTP ' . $r['code'])); redirect('?tab=newsletter'); }
+        }
+        if ($id) { setting('brevo_list_id', (string)$id); $res = brevo_sync(); flash('List saved. ' . $res['msg']); }
+        redirect('?tab=newsletter');
+    }
+    if ($act === 'brevo_sync') { $res = brevo_sync(); flash($res['msg']); redirect('?tab=newsletter'); }
     if ($act === 'conv_status') {
         db()->prepare('UPDATE conversations SET status=? WHERE id=?')->execute([($_POST['status'] ?? '') === 'closed' ? 'closed' : 'open', (int)$_POST['conv']]);
         redirect('?tab=chat&conv=' . (int)$_POST['conv']);
@@ -157,6 +171,53 @@ if ($tab === 'chat') {
         }
     }
     echo '</div>';
+}
+
+// ---------- newsletter (Brevo) ----------
+if ($tab === 'newsletter') {
+    $subs = (int)db()->query("SELECT COUNT(*) FROM users WHERE newsletter=1 AND role!='admin'")->fetchColumn();
+    $members = (int)db()->query("SELECT COUNT(*) FROM users WHERE role!='admin'")->fetchColumn();
+    $dls = (int)db()->query("SELECT COALESCE(SUM(catalog_downloads),0) FROM users")->fetchColumn();
+    echo '<h1>Newsletter</h1>';
+    echo '<div class="stats"><div><b>' . $subs . '</b>Subscribers</div><div><b>' . $members . '</b>Members</div><div><b>' . ($members ? round($subs * 100 / $members) : 0) . '%</b>Opt-in rate</div><div><b>' . $dls . '</b>Catalog downloads</div></div>';
+    if (!brevo_enabled()) {
+        echo '<div class="card"><h3>Connect Brevo</h3><ol class="small" style="line-height:1.7">'
+           . '<li>Create a free Brevo account at <a href="https://www.brevo.com" target="_blank" rel="noopener">brevo.com</a>, using your business email.</li>'
+           . '<li>In Brevo, open your name (top right) &gt; <b>SMTP &amp; API</b> &gt; <b>API keys</b> &gt; <b>Generate a new API key</b>. Name it "Velvet Drop website" and copy it.</li>'
+           . '<li>In GitHub, open the <a href="https://github.com/Peakfithub/velvetdrop/settings/secrets/actions/new" target="_blank" rel="noopener">new repository secret page</a>, name it <code>BREVO_API_KEY</code>, paste the key and save.</li>'
+           . '<li>Ask Claude to redeploy (or wait for tonight\'s automatic update). This page then lets you pick the list and sync your subscribers.</li></ol>'
+           . '<p class="small muted">Until then, subscribers are still collected here, and you can download them as a CSV from the Customers tab.</p></div>';
+    } else {
+        $acct = brevo_api('GET', 'account');
+        if (!$acct['ok']) {
+            echo '<div class="card"><p class="err">Brevo rejected the API key (' . h($acct['error'] ?: 'HTTP ' . $acct['code']) . '). Generate a new key in Brevo and update the <code>BREVO_API_KEY</code> secret in GitHub.</p></div>';
+        } else {
+            $a = $acct['data'];
+            $plan = $a['plan'][0] ?? [];
+            echo '<div class="card"><p><span class="tag" style="background:#e6f6ec;color:#1d6b3a">Connected</span> Brevo account <b>' . h(($a['companyName'] ?? '') ?: ($a['email'] ?? '')) . '</b>'
+               . ($plan ? ' · plan: ' . h($plan['type'] ?? '') . (isset($plan['credits']) ? ' · ' . number_format((float)$plan['credits']) . ' email credits left' : '') : '') . '</p>';
+            $lists = brevo_api('GET', 'contacts/lists?limit=50')['data']['lists'] ?? [];
+            $cur = brevo_list_id();
+            echo '<form method="post" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">' . csrf_field() . '<input type="hidden" name="action" value="brevo_list"><div style="flex:1;min-width:220px"><label for="list">Brevo list for members</label><select id="list" name="list">';
+            if (!$cur) echo '<option value="new">Create a new list: "Velvet Drop members"</option>';
+            foreach ($lists as $l) echo '<option value="' . (int)$l['id'] . '"' . ($cur === (int)$l['id'] ? ' selected' : '') . '>' . h($l['name']) . ' (' . (int)($l['uniqueSubscribers'] ?? $l['totalSubscribers'] ?? 0) . ' contacts)</option>';
+            if ($cur) echo '<option value="new">Create a new list: "Velvet Drop members"</option>';
+            echo '</select></div><button class="btn ghost">' . ($cur ? 'Change list' : 'Save list and sync') . '</button></form>';
+            if ($cur) {
+                $last = setting('brevo_last_sync');
+                echo '<form method="post" style="margin-top:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">' . csrf_field() . '<input type="hidden" name="action" value="brevo_sync"><button class="btn">Sync subscribers now</button>'
+                   . '<span class="small muted">New sign-ups and unsubscribes go to Brevo instantly. ' . ($last ? 'Last full sync: ' . h(date('M j, g:i a', strtotime($last))) . '.' : 'Not synced yet.') . '</span></form>';
+                echo '<p style="margin-top:16px"><a class="btn ghost" href="https://app.brevo.com/marketing-campaign/list" target="_blank" rel="noopener">Write a newsletter in Brevo ↗</a></p>';
+            }
+            if ($e = setting('brevo_last_error')) echo '<p class="small muted">Last error: ' . h($e) . '</p>';
+            echo '</div>';
+        }
+    }
+    echo '<div class="card"><h3>Keep your Brevo account safe</h3><ul class="small" style="line-height:1.7">'
+       . '<li>Brevo allows selling adult products, but <b>bans sexually explicit content</b> in emails. Use tasteful photos and wording: say "couples\' massager", not explicit product names.</li>'
+       . '<li>Brevo doesn\'t allow emails promoting <b>erection remedies</b> or enhancement pills.</li>'
+       . '<li>Only email members who ticked the newsletter box. That list is what this page syncs. Never upload bought or scraped lists.</li>'
+       . '<li>Keep subject lines discreet ("New arrivals for you"), as your Privacy Policy promises.</li></ul></div>';
 }
 
 // ---------- customers ----------

@@ -20,9 +20,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         elseif (empty($_POST['adult'])) $err = 'You must confirm you are 18 or older.';
         else {
             try {
-                db()->prepare('INSERT INTO users(email,name,pass,newsletter) VALUES(?,?,?,1)')->execute([$email, $name, password_hash($pass, PASSWORD_DEFAULT)]);
+                $news = !empty($_POST['newsletter']) ? 1 : 0;
+                db()->prepare('INSERT INTO users(email,name,pass,newsletter,newsletter_at,newsletter_ip) VALUES(?,?,?,?,?,?)')->execute([$email, $name, password_hash($pass, PASSWORD_DEFAULT), $news, $news ? gmdate('c') : null, $news ? ($_SERVER['REMOTE_ADDR'] ?? '') : null]);
                 login_user((int)db()->lastInsertId());
-                flash('Welcome to Velvet Drop! Your account is ready, and you\'re on our newsletter for members-only deals.');
+                if ($news) brevo_subscribe($email, $name);
+                flash('Welcome to Velvet Drop! Your account is ready' . ($news ? ', and you\'re on our newsletter for members-only deals.' : '.'));
                 redirect($next);
             } catch (PDOException $e) { $err = 'An account with that email already exists. Sign in instead.'; }
         }
@@ -38,7 +40,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect('/account/?tab=favorites');
     } elseif ($act === 'newsletter' && $u) {
         $on = !empty($_POST['on']) ? 1 : 0;
-        db()->prepare('UPDATE users SET newsletter=? WHERE id=?')->execute([$on, $u['id']]);
+        if ($on) db()->prepare('UPDATE users SET newsletter=1, newsletter_at=?, newsletter_ip=? WHERE id=?')->execute([gmdate('c'), $_SERVER['REMOTE_ADDR'] ?? '', $u['id']]);
+        else db()->prepare('UPDATE users SET newsletter=0 WHERE id=?')->execute([$u['id']]);
+        $on ? brevo_subscribe($u['email'], (string)$u['name']) : brevo_unsubscribe($u['email']);
         flash($on ? 'You\'re subscribed to the Velvet Drop newsletter.' : 'You\'ve been unsubscribed from the newsletter.');
         redirect('/account/?tab=account');
     } elseif ($act === 'password' && $u) {
@@ -61,7 +65,7 @@ if (!$u) {
     $forCatalog = str_contains((string)($_GET['next'] ?? $_POST['next'] ?? ''), 'catalog');
     echo '<div class="auth"><h1>' . ($mode === 'login' ? 'Welcome back' : 'Create your account') . '</h1>';
     if ($forCatalog || $mode === 'register') echo '<div class="card" style="border-color:#e8336d;margin:0 0 14px"><b>📖 Free members\' catalog</b><p class="small" style="margin:6px 0 0">Only registered members can download our catalog. '
-        . ($mode === 'login' ? 'Sign in, or <a href="?mode=register&amp;next=' . urlencode('/account/catalog.php') . '">create a free account</a>, and the download starts right away.' : 'Create your free account to download it and join our newsletter for members-only deals.') . ' <b>Get discount from retail price online.</b></p></div>';
+        . ($mode === 'login' ? 'Sign in, or <a href="?mode=register&amp;next=' . urlencode('/account/catalog.php') . '">create a free account</a>, and the download starts right away.' : 'Create your free account to download it, and tick the box to get our newsletter with members-only deals.') . ' <b>Get discount from retail price online.</b></p></div>';
     echo '<p class="muted">' . ($mode === 'login' ? 'Sign in to see your orders, tracking and support messages.' : 'Track your orders and chat with our team, all in one private place.') . '</p>';
     if ($err) echo '<p class="err" role="alert">' . h($err) . '</p>';
     echo '<form method="post" class="card">' . csrf_field() . '<input type="hidden" name="action" value="' . $mode . '"><input type="hidden" name="next" value="' . $next . '">';
@@ -69,7 +73,7 @@ if (!$u) {
     echo '<label for="email">Email</label><input id="email" name="email" type="email" required autocomplete="email" value="' . h($_POST['email'] ?? '') . '">'
        . '<label for="password">Password</label><input id="password" name="password" type="password" required autocomplete="' . ($mode === 'login' ? 'current-password' : 'new-password') . '"' . ($mode === 'register' ? ' minlength="8"' : '') . '>';
     if ($mode === 'register') echo '<label style="display:flex;gap:10px;align-items:center;font-weight:400"><input type="checkbox" name="adult" value="1" required style="width:auto"> <span>I am 18 or older and agree to the <a href="/terms.html" target="_blank">Terms of Use</a> and <a href="/privacy.html" target="_blank">Privacy Policy</a></span></label>'
-        . '<p class="small muted" style="margin:0 0 12px">By creating an account you join the Velvet Drop newsletter for new arrivals and members-only deals. You can unsubscribe any time in your account or from any email.</p>';
+        . '<label style="display:flex;gap:10px;align-items:center;font-weight:400"><input type="checkbox" name="newsletter" value="1" style="width:auto"' . (!empty($_POST['newsletter']) ? ' checked' : '') . '> <span>Yes, send me the Velvet Drop newsletter with new arrivals and members-only deals. Unsubscribe any time.</span></label>';
     echo '<button class="btn" style="width:100%">' . ($mode === 'login' ? 'Sign in' : 'Create account') . '</button>';
     if ($mode === 'login') echo '<p class="small" style="text-align:center;margin:12px 0 0"><a href="/account/reset.php">Forgot password?</a></p>';
     echo '</form>';

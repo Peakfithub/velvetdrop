@@ -64,6 +64,12 @@ SQL);
     foreach (['newsletter' => 'INTEGER NOT NULL DEFAULT 0', 'catalog_downloads' => 'INTEGER NOT NULL DEFAULT 0'] as $c => $t) {
         if (!in_array($c, $ucols, true)) $pdo->exec("ALTER TABLE users ADD COLUMN $c $t");
     }
+    // proof of opt-in (Brevo requires active consent: an unticked box the member ticks themselves)
+    if (!in_array('newsletter_at', $ucols, true)) {
+        $pdo->exec('ALTER TABLE users ADD COLUMN newsletter_at TEXT');
+        $pdo->exec('ALTER TABLE users ADD COLUMN newsletter_ip TEXT');
+        $pdo->exec('UPDATE users SET newsletter=0'); // earlier sign-ups had no checkbox, so nobody counts as opted in
+    }
     return $pdo;
 }
 
@@ -293,7 +299,7 @@ function page_start(string $title, string $area = 'account'): void {
     if ($area === 'admin' && $u && $u['role'] === 'admin') {
         $unread = (int)db()->query('SELECT COALESCE(SUM(admin_unread),0) FROM conversations')->fetchColumn();
         $tab = $_GET['tab'] ?? 'orders';
-        $items = ['orders' => 'Orders', 'chat' => 'Support chat' . ($unread ? " <b class=\"pill\">$unread</b>" : ''), 'customers' => 'Customers'];
+        $items = ['orders' => 'Orders', 'chat' => 'Support chat' . ($unread ? " <b class=\"pill\">$unread</b>" : ''), 'customers' => 'Customers', 'newsletter' => 'Newsletter'];
         foreach ($items as $k => $v) $nav .= '<a href="?tab=' . $k . '"' . ($tab === $k || ($k === 'orders' && $tab === 'order') ? ' aria-current="page"' : '') . ">$v</a>";
         $nav .= '<a href="logout.php">Sign out</a>';
     } elseif ($u) {
@@ -313,3 +319,5 @@ function page_start(string $title, string $area = 'account'): void {
 function page_end(): void {
     echo '</main><footer class="wrap">© ' . date('Y') . ' ' . h(cfg('store_name')) . ' · Adults 18+ only · All payments are securely processed by Pinservs LLC. · <a href="/shipping-returns.html">Shipping &amp; Returns</a> · <a href="/contact.html">Contact</a> · <a href="/privacy.html">Privacy Policy</a> · <a href="/terms.html">Terms of Use</a></footer></body></html>';
 }
+
+require_once __DIR__ . '/brevo.php';

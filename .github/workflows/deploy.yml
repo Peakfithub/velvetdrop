@@ -82,6 +82,7 @@ jobs:
         env:
           SK: ${{ secrets.STRIPE_SECRET_KEY }}
           WH: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
+          BREVO: ${{ secrets.BREVO_API_KEY }}
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
         run: |
           # tolerate stray spaces, line breaks and quotes from copy/paste
@@ -104,7 +105,9 @@ jobs:
           fi
           TOKEN=""
           [ -n "$FTP_PASSWORD" ] && TOKEN=$(printf 'velvetdrop-unpack:%s' "$FTP_PASSWORD" | sha256sum | cut -c1-48)
-          printf "<?php\nreturn ['stripe_secret_key' => '%s', 'stripe_webhook_secret' => '%s', 'deploy_token' => '%s'];\n" "$SK" "$WH" "$TOKEN" > _host/inc/secrets.php
+          BV=$(printf '%s' "$BREVO" | tr -d " \t\r\n\"'")
+          if [ -n "$BV" ] && ! echo "$BV" | grep -Eq '^xkeysib-[A-Za-z0-9-]+$'; then echo "::warning::BREVO_API_KEY doesn't look like a Brevo API key (should start with xkeysib-); newsletter sync stays off"; BV=""; fi
+          printf "<?php\nreturn ['stripe_secret_key' => '%s', 'stripe_webhook_secret' => '%s', 'deploy_token' => '%s', 'brevo_api_key' => '%s'];\n" "$SK" "$WH" "$TOKEN" "$BV" > _host/inc/secrets.php
 
       # Uploads the site to your own host (velvetdrop.us) when these repository secrets exist:
       #   FTP_SERVER, FTP_USERNAME, FTP_PASSWORD
@@ -177,6 +180,7 @@ jobs:
           # small preview images of the members' catalog (pages 1-4) for checking the layout
           if [ -f _host/members/velvet-drop-catalog.pdf ] && pip install -q pymupdf; then
             python3 -c "import fitz,sys; d=fitz.open(sys.argv[1]); [d[i].get_pixmap(dpi=60).save(f'catalog-preview-{i+1}.png') for i in range(min(4,len(d)))]; print('Catalog pages:', len(d))" _host/members/velvet-drop-catalog.pdf && git add catalog-preview-*.png || true
+            cp _host/members/velvet-drop-catalog.pdf Velvet-Drop-Catalog.pdf && git add Velvet-Drop-Catalog.pdf
           fi
           git commit -qm "Price list $(date -u +%F)" && git push -qf origin HEAD:catalog-data
           git switch -q -f main
