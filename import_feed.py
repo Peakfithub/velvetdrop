@@ -66,8 +66,21 @@ def gtin_ok(g):
     return (10 - total % 10) % 10 == d[-1]
 
 
+def repair(raw):
+    """Fix the usual supplier-feed glitches: bare '&', control characters, junk before the XML."""
+    t = raw.decode("utf-8", "replace") if isinstance(raw, bytes) else raw
+    t = t[t.find("<"):] if "<" in t else t
+    t = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "", t)
+    t = re.sub(r"&(?!#\d+;|#x[0-9a-fA-F]+;|[A-Za-z][A-Za-z0-9]{1,31};)", "&amp;", t)
+    return t.encode("utf-8")
+
+
 def parse(raw, products, markup):
-    root = ET.fromstring(raw)
+    try:
+        root = ET.fromstring(raw)
+    except ET.ParseError as e:
+        print(f"  feed is not valid XML ({e}); repairing and retrying", file=sys.stderr)
+        root = ET.fromstring(repair(raw))
     counts = Counter(local(e.tag) for e in root.iter() if len(e) >= 2)
     if not counts:
         print("  no product records found", file=sys.stderr)

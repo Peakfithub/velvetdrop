@@ -45,7 +45,12 @@ jobs:
           fi
           args=(--feed "$FEED" --markup "$MARKUP" --out products.json)
           [ -n "$IMAGES" ] && args+=(--images "$IMAGES")
-          python3 import_feed.py "${args[@]}"
+          if ! python3 import_feed.py "${args[@]}"; then
+            # supplier feed temporarily broken: keep selling with the last good catalog from the live site
+            echo "::warning::Supplier feed could not be read today; reusing the last published catalog"
+            curl -fsS --max-time 120 https://velvetdrop.us/products.json -o products.json
+            python3 -c "import json; d=json.load(open('products.json')); assert len(d) > 100; print(len(d), 'products from the last published catalog')"
+          fi
 
       - name: Package site
         run: |
