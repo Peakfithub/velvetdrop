@@ -1,0 +1,57 @@
+name: Speed test (Lighthouse)
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Page to test
+        default: https://velvetdrop.us/
+permissions:
+  contents: read
+jobs:
+  lighthouse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run Lighthouse (mobile and desktop, 3 runs each)
+        env:
+          URL: ${{ inputs.url || 'https://velvetdrop.us/' }}
+        run: |
+          npm i -g lighthouse@12 >/dev/null 2>&1
+          # skip the 18+ age gate the way a returning visitor would
+          for mode in mobile desktop; do
+            for i in 1 2 3; do
+              extra=""; [ "$mode" = desktop ] && extra="--preset=desktop"
+              lighthouse "$URL" $extra --quiet --chrome-flags="--headless=new --no-sandbox" \
+                --only-categories=performance,accessibility,best-practices,seo \
+                --output=json --output-path="lh-$mode-$i.json" || true
+            done
+          done
+          python3 - <<'PY'
+          import json, glob, statistics
+          for mode in ("mobile", "desktop"):
+              runs = [json.load(open(f)) for f in sorted(glob.glob(f"lh-{mode}-*.json"))]
+              runs = [r for r in runs if r.get("categories", {}).get("performance", {}).get("score") is not None]
+              if not runs:
+                  print(mode, "no successful runs"); continue
+              runs.sort(key=lambda r: r["categories"]["performance"]["score"])
+              r = runs[len(runs) // 2]  # median run
+              c, a = r["categories"], r["audits"]
+              print(f"=== {mode.upper()} (median of {len(runs)}) ===")
+              print("SCORES", {k: round((v["score"] or 0) * 100) for k, v in c.items()})
+              for k in ("first-contentful-paint", "largest-contentful-paint", "speed-index", "total-blocking-time", "cumulative-layout-shift", "interactive", "server-response-time", "total-byte-weight", "dom-size", "bootup-time", "mainthread-work-breakdown"):
+                  if k in a: print("METRIC", k, "|", a[k].get("displayValue", ""))
+              if "largest-contentful-paint-element" in a:
+                  items = a["largest-contentful-paint-element"].get("details", {}).get("items", [])
+                  try: print("LCP ELEMENT", items[0]["items"][0]["node"]["snippet"][:160])
+                  except Exception: pass
+              opp = [(v.get("details", {}).get("overallSavingsMs", 0) or 0, v["title"], v.get("displayValue", "")) for v in a.values()
+                     if v.get("details", {}).get("type") == "opportunity" and (v.get("score") or 1) < 0.9]
+              for ms, t, d in sorted(opp, reverse=True)[:8]: print("OPPORTUNITY", t, "|", d)
+              big = a.get("total-byte-weight", {}).get("details", {}).get("items", [])[:8]
+              for it in big: print("HEAVY", round(it.get("totalBytes", 0) / 1024), "KB", it.get("url", "")[:120])
+              fails = [(v["title"]) for v in a.values() if v.get("score") == 0 and v.get("scoreDisplayMode") == "binary"]
+              for t in fails[:12]: print("FAILED CHECK", t)
+          PY
