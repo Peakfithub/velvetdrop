@@ -17,13 +17,11 @@ jobs:
           python3 - <<'PY'
           import json
           d = json.load(open("dom.json"))
+          print("BREVO RAW", json.dumps(d)[:3000])
           if "dns_records" not in d:
               print("BREVO RESPONSE", {k: v for k, v in d.items() if k in ("code", "message")}); raise SystemExit
           print("BREVO DOMAIN", d.get("domain_name"), "verified:", d.get("verified"), "authenticated:", d.get("authenticated"))
           for k, r in d["dns_records"].items():
               print("BREVO DNS", k, "|", r.get("type"), "|", r.get("host_name"), "|", r.get("value"), "| ok:", r.get("status"))
           PY
-          echo "--- current public DNS ---"
-          for n in velvetdrop.us _dmarc.velvetdrop.us brevo1._domainkey.velvetdrop.us brevo2._domainkey.velvetdrop.us; do echo "$n TXT: $(dig +short TXT $n | tr '\n' ' ')  CNAME: $(dig +short CNAME $n)"; done
-          echo "NS: $(dig +short NS velvetdrop.us | tr '\n' ' ')"
           rm -f dom.json
