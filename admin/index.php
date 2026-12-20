@@ -200,7 +200,7 @@ if ($tab === 'newsletter') {
         echo '<div class="card"><h3>Sending domain ' . h($dom['domain_name'] ?? '') . ' ' . ($okd ? '<span class="tag" style="background:#e6f6ec;color:#1d6b3a">Authenticated</span>' : '<span class="tag" style="background:#fdeccf;color:#7a4b00">Waiting for DNS</span>') . '</h3>';
         if (!$okd) {
             echo '<p class="small muted">Add these records in your web host\'s DNS (cPanel &gt; Zone Editor). Brevo checks them automatically.</p><div class="scroll"><table><tr><th>Type</th><th>Host</th><th>Value</th><th>OK</th></tr>';
-            foreach (($dom['dns_records'] ?? []) as $k => $rec) echo '<tr><td>' . h($rec['type'] ?? '') . '</td><td><code>' . h($rec['host_name'] ?? '') . '</code></td><td><code style="word-break:break-all">' . h($rec['value'] ?? '') . '</code></td><td>' . (!empty($rec['status']) ? '✅' : '…') . '</td></tr>';
+            foreach (array_filter((array)($dom['dns_records'] ?? [])) as $k => $rec) echo '<tr><td>' . h($rec['type'] ?? '') . '</td><td><code>' . h($rec['host_name'] ?? '') . '</code></td><td><code style="word-break:break-all">' . h($rec['value'] ?? '') . '</code></td><td>' . (!empty($rec['status']) ? '✅' : '…') . '</td></tr>';
             echo '</table></div>';
         }
         echo '</div>';
