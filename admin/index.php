@@ -74,6 +74,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($id) { setting('brevo_list_id', (string)$id); $res = brevo_sync(); flash('List saved. ' . $res['msg']); }
         redirect('?tab=newsletter');
     }
+    if ($act === 'notify_email') {
+        $e = trim((string)($_POST['email'] ?? ''));
+        if (!filter_var($e, FILTER_VALIDATE_EMAIL)) { flash('Enter a valid email address.'); redirect('?tab=newsletter'); }
+        setting('notify_email', $e); flash('Store alerts will go to ' . $e . '.'); redirect('?tab=newsletter');
+    }
+    if ($act === 'test_email') {
+        $to = notify_email();
+        $ok = brevo_send($to, 'Velvet Drop test email', "This is a test email from your Velvet Drop store.\n\nIf you can read this, order, shipping and password emails are working.\n\nAdmin: " . cfg('site_url') . "/admin/");
+        if (!$ok) send_mail($to, 'Velvet Drop test email (sent by your web host)', "This test went through your web host's mailer because Brevo isn't ready yet.");
+        flash($ok ? "Test email sent through Brevo to $to. Check your inbox (and spam folder)." : "Brevo couldn't send yet, so the test went through your web host to $to instead. " . (setting('brevo_last_error') ?: ''));
+        redirect('?tab=newsletter');
+    }
     if ($act === 'brevo_sync') { $res = brevo_sync(); flash($res['msg']); redirect('?tab=newsletter'); }
     if ($act === 'conv_status') {
         db()->prepare('UPDATE conversations SET status=? WHERE id=?')->execute([($_POST['status'] ?? '') === 'closed' ? 'closed' : 'open', (int)$_POST['conv']]);
@@ -178,7 +190,21 @@ if ($tab === 'newsletter') {
     $subs = (int)db()->query("SELECT COUNT(*) FROM users WHERE newsletter=1 AND role!='admin'")->fetchColumn();
     $members = (int)db()->query("SELECT COUNT(*) FROM users WHERE role!='admin'")->fetchColumn();
     $dls = (int)db()->query("SELECT COALESCE(SUM(catalog_downloads),0) FROM users")->fetchColumn();
-    echo '<h1>Newsletter</h1>';
+    echo '<h1>Email &amp; newsletter</h1>';
+    // where store alerts go + test email
+    echo '<div class="card"><h3>Store alerts</h3><p class="small muted">New orders, payments and support chat messages are emailed here. Customers get their order, shipping and password emails from ' . h(cfg('mail_from')) . '.</p>'
+       . '<form method="post" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">' . csrf_field() . '<input type="hidden" name="action" value="notify_email"><div style="flex:1;min-width:220px"><label for="ne">Send store alerts to</label><input id="ne" name="email" type="email" required value="' . h(notify_email()) . '"></div><button class="btn ghost">Save</button></form>'
+       . '<form method="post" style="margin-top:10px">' . csrf_field() . '<input type="hidden" name="action" value="test_email"><button class="btn">Send me a test email</button></form></div>';
+    if (brevo_enabled() && ($dom = brevo_domain())) {
+        $okd = !empty($dom['authenticated']) || !empty($dom['verified']);
+        echo '<div class="card"><h3>Sending domain ' . h($dom['domain_name'] ?? '') . ' ' . ($okd ? '<span class="tag" style="background:#e6f6ec;color:#1d6b3a">Authenticated</span>' : '<span class="tag" style="background:#fdeccf;color:#7a4b00">Waiting for DNS</span>') . '</h3>';
+        if (!$okd) {
+            echo '<p class="small muted">Add these records in your web host\'s DNS (cPanel &gt; Zone Editor). Brevo checks them automatically.</p><div class="scroll"><table><tr><th>Type</th><th>Host</th><th>Value</th><th>OK</th></tr>';
+            foreach (($dom['dns_records'] ?? []) as $k => $rec) echo '<tr><td>' . h($rec['type'] ?? '') . '</td><td><code>' . h($rec['host_name'] ?? '') . '</code></td><td><code style="word-break:break-all">' . h($rec['value'] ?? '') . '</code></td><td>' . (!empty($rec['status']) ? '✅' : '…') . '</td></tr>';
+            echo '</table></div>';
+        }
+        echo '</div>';
+    }
     echo '<div class="stats"><div><b>' . $subs . '</b>Subscribers</div><div><b>' . $members . '</b>Members</div><div><b>' . ($members ? round($subs * 100 / $members) : 0) . '%</b>Opt-in rate</div><div><b>' . $dls . '</b>Catalog downloads</div></div>';
     if (!brevo_enabled()) {
         echo '<div class="card"><h3>Connect Brevo</h3><ol class="small" style="line-height:1.7">'

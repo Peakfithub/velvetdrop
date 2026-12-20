@@ -200,8 +200,14 @@ function tracking_url(?string $carrier, ?string $num): ?string {
 }
 
 function send_mail(string $to, string $subject, string $body): void {
+    if (function_exists('brevo_send') && brevo_send($to, $subject, $body)) return;
     $from = cfg('mail_from');
     @mail($to, $subject, $body, "From: " . cfg('store_name') . " <$from>\r\nReply-To: $from\r\nContent-Type: text/plain; charset=UTF-8");
+}
+// where store alerts (new orders, payments, support messages) go; set on the admin Email tab
+function notify_email(): string {
+    $v = function_exists('setting') ? setting('notify_email') : null;
+    return $v && filter_var($v, FILTER_VALIDATE_EMAIL) ? $v : cfg('mail_from');
 }
 
 // ---------- Stripe (keys live in inc/secrets.php on the server, written from GitHub secrets) ----------
@@ -267,7 +273,7 @@ function stripe_confirm_session(string $sessionId): ?array {
     if (!$o['paid_at']) {
         db()->prepare("UPDATE orders SET paid_at=CURRENT_TIMESTAMP, payment_ref=?, status=CASE WHEN status='awaiting_payment' THEN 'processing' ELSE status END, updated_at=CURRENT_TIMESTAMP WHERE id=?")
             ->execute([$s['payment_intent'] ?? $sessionId, $o['id']]);
-        send_mail(cfg('mail_from'), "Paid: order {$o['number']} (" . money((float)$o['total']) . ')', "Stripe payment received for {$o['number']} from {$o['email']}.
+        send_mail(notify_email(), "Paid: order {$o['number']} (" . money((float)$o['total']) . ')', "Stripe payment received for {$o['number']} from {$o['email']}.
 
 Ship it: " . cfg('site_url') . "/admin/?tab=order&id={$o['id']}");
         send_mail($o['email'], "Payment received for order {$o['number']}", "Thanks! We've received your payment for order {$o['number']} (" . money((float)$o['total']) . ").
@@ -299,7 +305,7 @@ function page_start(string $title, string $area = 'account'): void {
     if ($area === 'admin' && $u && $u['role'] === 'admin') {
         $unread = (int)db()->query('SELECT COALESCE(SUM(admin_unread),0) FROM conversations')->fetchColumn();
         $tab = $_GET['tab'] ?? 'orders';
-        $items = ['orders' => 'Orders', 'chat' => 'Support chat' . ($unread ? " <b class=\"pill\">$unread</b>" : ''), 'customers' => 'Customers', 'newsletter' => 'Newsletter'];
+        $items = ['orders' => 'Orders', 'chat' => 'Support chat' . ($unread ? " <b class=\"pill\">$unread</b>" : ''), 'customers' => 'Customers', 'newsletter' => 'Email & newsletter'];
         foreach ($items as $k => $v) $nav .= '<a href="?tab=' . $k . '"' . ($tab === $k || ($k === 'orders' && $tab === 'order') ? ' aria-current="page"' : '') . ">$v</a>";
         $nav .= '<a href="logout.php">Sign out</a>';
     } elseif ($u) {

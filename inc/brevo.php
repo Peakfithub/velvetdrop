@@ -19,6 +19,39 @@ function brevo_api(string $method, string $path, ?array $body = null, int $timeo
     return ['ok' => $code >= 200 && $code < 300, 'code' => $code, 'data' => is_array($data) ? $data : [], 'error' => $err ?: (is_array($data) ? ($data['message'] ?? '') : '')];
 }
 
+// Send one transactional email through Brevo. Returns false (so the caller can fall back) on any problem.
+function brevo_send(string $to, string $subject, string $text): bool {
+    if (!brevo_enabled()) return false;
+    $esc = htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
+    $esc = preg_replace('~(https?://[^\s<]+)~', '<a href="$1" style="color:#e8336d">$1</a>', $esc);
+    $html = '<!doctype html><html><body style="margin:0;background:#f6eef2;font-family:Arial,Helvetica,sans-serif;color:#1a0a12">'
+          . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">'
+          . '<table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;background:#fff;border-radius:14px;overflow:hidden">'
+          . '<tr><td style="background:#14070d;padding:18px 24px"><img src="' . cfg('site_url') . '/logo/velvet-drop-logo-dark.png" alt="Velvet Drop" width="180" style="display:block;border:0"></td></tr>'
+          . '<tr><td style="padding:24px;font-size:15px;line-height:1.6;white-space:normal">' . nl2br($esc) . '</td></tr>'
+          . '<tr><td style="padding:16px 24px;background:#fbf3f7;font-size:12px;color:#7a5a6a">Velvet Drop · operated by Pinservs LLC · 17350 State Hwy 249, Ste 220, Houston, TX 77064<br>Questions? Just reply to this email.</td></tr>'
+          . '</table></td></tr></table></body></html>';
+    $r = brevo_api('POST', 'smtp/email', [
+        'sender' => ['name' => cfg('store_name'), 'email' => cfg('mail_from')],
+        'replyTo' => ['email' => cfg('mail_from'), 'name' => cfg('store_name')],
+        'to' => [['email' => $to]],
+        'subject' => $subject,
+        'htmlContent' => $html,
+        'textContent' => $text,
+        'tags' => ['transactional'],
+    ], 8);
+    if (!$r['ok']) setting('brevo_last_error', date('c') . ' send "' . mb_substr($subject, 0, 60) . '": ' . ($r['error'] ?: 'HTTP ' . $r['code']));
+    return $r['ok'];
+}
+
+// DNS records Brevo needs for velvetdrop.us, and whether they're verified
+function brevo_domain(): ?array {
+    if (!brevo_enabled()) return null;
+    $host = parse_url(cfg('site_url'), PHP_URL_HOST);
+    $r = brevo_api('GET', 'senders/domains/' . rawurlencode($host));
+    return $r['ok'] ? $r['data'] : null;
+}
+
 // small key/value store for settings such as the chosen Brevo list
 function setting(string $k, ?string $set = null): ?string {
     db()->exec('CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT)');

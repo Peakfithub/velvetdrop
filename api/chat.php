@@ -24,7 +24,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     post_message((int)$conv['id'], $isAdmin ? 'admin' : 'customer', $body);
     if (!$isAdmin && (int)$conv['admin_unread'] === 0) {
         // first unread message in a while: let the store owner know by email
-        send_mail(cfg('mail_from'), 'New support message from ' . $u['email'], mb_substr($body, 0, 1000) . "\n\nReply: " . cfg('site_url') . '/admin/?tab=chat&conv=' . $conv['id']);
+        send_mail(notify_email(), 'New support message from ' . $u['email'], mb_substr($body, 0, 1000) . "\n\nReply: " . cfg('site_url') . '/admin/?tab=chat&conv=' . $conv['id']);
     }
 }
 

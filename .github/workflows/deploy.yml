@@ -165,6 +165,22 @@ jobs:
             curl -fsS --retry 3 --max-time 300 -X POST --data-urlencode "token=$TOKEN" https://velvetdrop.us/api/unpack.php; echo
           fi
 
+      - name: Brevo sending domain status
+        continue-on-error: true
+        env:
+          BREVO: ${{ secrets.BREVO_API_KEY }}
+        run: |
+          K=$(printf '%s' "$BREVO" | tr -d " \t\r\n\"'")
+          [ -z "$K" ] && { echo "No BREVO_API_KEY secret yet"; exit 0; }
+          curl -fsS -H "api-key: $K" -H "accept: application/json" https://api.brevo.com/v3/senders/domains/velvetdrop.us -o dom.json || { echo "Brevo API call failed (check the key)"; exit 0; }
+          python3 - <<'PY'
+          import json
+          d = json.load(open("dom.json"))
+          print("BREVO DOMAIN", d.get("domain_name"), "verified:", d.get("verified"), "authenticated:", d.get("authenticated"))
+          for k, r in (d.get("dns_records") or {}).items():
+              print("BREVO DNS", k, "|", r.get("type"), "|", r.get("host_name"), "|", r.get("value"), "| ok:", r.get("status"))
+          PY
+          rm -f dom.json
       - name: Bundle check
         run: '[ -f products.json ] && node tools/kit-check.js products.json || true'
 
