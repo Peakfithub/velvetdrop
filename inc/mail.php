@@ -76,7 +76,8 @@ function email_text(array $o): string {
 }
 
 function send_template(string $to, string $subject, array $o): void {
-    send_mail($to, $subject, email_text($o), email_html($o));
+    if (!empty($GLOBALS['mail_redirect_to'])) $to = $GLOBALS['mail_redirect_to'];  // samples: everything to one inbox
+    send_mail($to, ($GLOBALS['mail_subject_prefix'] ?? '') . $subject, email_text($o), email_html($o));
 }
 
 function order_items(int $orderId): array {
@@ -131,7 +132,7 @@ function mail_order_confirmed(array $o): void {
         'heading' => 'Thank you for your order!',
         'intro' => '<p style="margin:0">We\'ve received your payment and we\'re getting your order ready. It ships in a plain box with no product names on the outside. We\'ll email your tracking number as soon as it\'s on its way.</p>',
         'rows' => [['Order', mail_esc($o['number'])], ['Ships to', ship_to($o)], ['Usually ships', '1&ndash;2 business days']],
-        'items' => order_items((int)$o['id']), 'totals' => order_totals($o),
+        'items' => ($o['_items'] ?? order_items((int)$o['id'])), 'totals' => order_totals($o),
         'button' => ['View your order', $site . '/account/#o' . rawurlencode($o['number'])],
     ]);
 }
@@ -144,7 +145,7 @@ function mail_order_awaiting_payment(array $o): void {
         'heading' => 'We\'ve saved your order',
         'intro' => '<p style="margin:0">Your order is saved in your account. It ships as soon as payment is complete.</p>',
         'rows' => [['Order', mail_esc($o['number'])], ['Ships to', ship_to($o)]],
-        'items' => order_items((int)$o['id']), 'totals' => order_totals($o),
+        'items' => ($o['_items'] ?? order_items((int)$o['id'])), 'totals' => order_totals($o),
         'button' => ['Complete payment', $site . '/account/#o' . rawurlencode($o['number'])],
     ]);
 }
@@ -157,7 +158,7 @@ function mail_shipped(array $o, string $carrier, string $tracking, ?string $url)
         'heading' => 'Good news, ' . first_name($o['ship_name'] ?? '') . '! It\'s shipped.',
         'intro' => '<p style="margin:0">Your order is on its way in a plain box with no product names on the label.</p>',
         'rows' => [['Order', mail_esc($o['number'])], ['Carrier', mail_esc($carrier ?: 'See tracking')], ['Tracking number', mail_esc($tracking)], ['Ships to', ship_to($o)]],
-        'items' => order_items((int)$o['id']),
+        'items' => ($o['_items'] ?? order_items((int)$o['id'])),
         'button' => [$url ? 'Track your package' : 'See tracking in your account', $url ?: $site . '/account/?tab=tracking'],
         'body' => '<p style="margin:0">Tracking can take up to 24 hours to show its first update. You can also find it any time in <a href="' . $site . '/account/?tab=tracking" style="color:#e8336d">your account</a>.</p>',
     ]);
@@ -205,7 +206,7 @@ function mail_admin_paid(array $o): void {
         'preheader' => "Order {$o['number']} is paid and ready to place with your supplier.",
         'intro' => '<p style="margin:0">Stripe confirmed payment. Place it with Sex Toy Distributing, then add the tracking number in admin.</p>',
         'rows' => [['Order', mail_esc($o['number'])], ['Customer', mail_esc($o['email'])], ['Ship to', ship_to($o)], ['Phone', mail_esc($o['ship_phone'] ?? '')]],
-        'items' => order_items((int)$o['id']), 'totals' => order_totals($o),
+        'items' => ($o['_items'] ?? order_items((int)$o['id'])), 'totals' => order_totals($o),
         'button' => ['Open order in admin', $site . '/admin/?tab=order&id=' . (int)$o['id']],
     ]);
 }
@@ -216,7 +217,7 @@ function mail_admin_new_order(array $o): void {
         'audience' => 'admin', 'eyebrow' => 'New order', 'heading' => money((float)$o['total']) . ' from ' . ($o['ship_name'] ?: $o['email']),
         'intro' => '<p style="margin:0">A customer placed an order (online payment isn\'t switched on, so collect payment before shipping).</p>',
         'rows' => [['Order', mail_esc($o['number'])], ['Customer', mail_esc($o['email'])], ['Ship to', ship_to($o)]],
-        'items' => order_items((int)$o['id']), 'totals' => order_totals($o),
+        'items' => ($o['_items'] ?? order_items((int)$o['id'])), 'totals' => order_totals($o),
         'button' => ['Open order in admin', $site . '/admin/?tab=order&id=' . (int)$o['id']],
     ]);
 }
@@ -235,4 +236,31 @@ function mail_admin_new_member(array $u, bool $newsletter): void {
         'rows' => [['Email', mail_esc($u['email'])], ['Newsletter', $newsletter ? 'Opted in' : 'Not opted in']],
         'button' => ['See customers', cfg('site_url') . '/admin/?tab=customers'],
     ]);
+}
+
+// One copy of every automatic email, with made-up customer data, all to one inbox (admin "Send me sample emails").
+function mail_samples(string $to): int {
+    $GLOBALS['mail_redirect_to'] = $to;
+    $GLOBALS['mail_subject_prefix'] = '[Sample] ';
+    $u = ['email' => $to, 'name' => 'Ann Rivera'];
+    $o = ['id' => 0, 'number' => 'VD-SAMPLE-0001', 'email' => $to, 'subtotal' => 84.85, 'shipping' => 0, 'total' => 84.85, 'discount' => 9.43,
+          'ship_name' => 'Ann Rivera', 'ship_addr1' => '412 Oak Lane', 'ship_addr2' => 'Apt 3', 'ship_city' => 'Austin', 'ship_state' => 'TX', 'ship_zip' => '78701', 'ship_phone' => '512-555-0142',
+          '_items' => [['name' => 'Rechargeable Silicone Couples Massager', 'price' => 44.96, 'qty' => 1], ['name' => 'Water-Based Lubricant 4 oz', 'price' => 13.46, 'qty' => 2], ['name' => 'Silk Blindfold', 'price' => 12.97, 'qty' => 1]]];
+    $n = 0;
+    foreach ([
+        fn() => mail_welcome($u, true),
+        fn() => mail_newsletter_on($u),
+        fn() => mail_order_confirmed($o),
+        fn() => mail_shipped($o, 'USPS', '9400 1000 0000 0000 0000 00', 'https://tools.usps.com/go/TrackConfirmAction?tLabels=9400100000000000000000'),
+        fn() => mail_support_reply($u, "Hi Ann! Yes, it's fully waterproof and comes with a USB charger. Your order ships tomorrow."),
+        fn() => mail_password_reset($to, cfg('site_url') . '/account/reset.php'),
+        fn() => mail_password_changed($to),
+        fn() => mail_order_awaiting_payment($o),
+        fn() => mail_admin_paid($o),
+        fn() => mail_admin_new_order($o),
+        fn() => mail_admin_support($u, 'Is the couples massager waterproof?', 0),
+        fn() => mail_admin_new_member($u, true),
+    ] as $send) { $send(); $n++; }
+    unset($GLOBALS['mail_redirect_to'], $GLOBALS['mail_subject_prefix']);
+    return $n;
 }

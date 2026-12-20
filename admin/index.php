@@ -86,6 +86,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         flash($ok ? "Test email sent through Brevo to $to. Check your inbox (and spam folder)." : "Brevo couldn't send yet, so the test went through your web host to $to instead. " . (setting('brevo_last_error') ?: ''));
         redirect('?tab=newsletter');
     }
+    if ($act === 'sample_emails') {
+        $n = mail_samples(notify_email());
+        flash("Sent $n sample emails to " . notify_email() . ' (subjects start with [Sample]). Check your inbox and spam folder.');
+        redirect('?tab=newsletter');
+    }
     if ($act === 'brevo_sync') { $res = brevo_sync(); flash($res['msg']); redirect('?tab=newsletter'); }
     if ($act === 'conv_status') {
         db()->prepare('UPDATE conversations SET status=? WHERE id=?')->execute([($_POST['status'] ?? '') === 'closed' ? 'closed' : 'open', (int)$_POST['conv']]);
@@ -194,7 +199,7 @@ if ($tab === 'newsletter') {
     // where store alerts go + test email
     echo '<div class="card"><h3>Store alerts</h3><p class="small muted">New orders, payments and support chat messages are emailed here. Customers get their order, shipping and password emails from ' . h(cfg('mail_from')) . '.</p>'
        . '<form method="post" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">' . csrf_field() . '<input type="hidden" name="action" value="notify_email"><div style="flex:1;min-width:220px"><label for="ne">Send store alerts to</label><input id="ne" name="email" type="email" required value="' . h(notify_email()) . '"></div><button class="btn ghost">Save</button></form>'
-       . '<form method="post" style="margin-top:10px">' . csrf_field() . '<input type="hidden" name="action" value="test_email"><button class="btn">Send me a test email</button></form></div>';
+       . '<form method="post" style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap">' . csrf_field() . '<button class="btn" name="action" value="test_email">Send me a test email</button><button class="btn ghost" name="action" value="sample_emails">Send me sample emails (all 12)</button></form></div>';
     if (brevo_enabled() && ($dom = brevo_domain())) {
         $okd = !empty($dom['authenticated']) || !empty($dom['verified']);
         echo '<div class="card"><h3>Sending domain ' . h($dom['domain_name'] ?? '') . ' ' . ($okd ? '<span class="tag" style="background:#e6f6ec;color:#1d6b3a">Authenticated</span>' : '<span class="tag" style="background:#fdeccf;color:#7a4b00">Waiting for DNS</span>') . '</h3>';

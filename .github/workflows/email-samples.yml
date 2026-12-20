@@ -1,0 +1,15 @@
+name: Email samples
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send one sample of every automatic email to the store-alert inbox
+        env:
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          TOKEN=$(printf 'velvetdrop-unpack:%s' "$FTP_PASSWORD" | sha256sum | cut -c1-48)
+          curl -sS --max-time 120 -X POST --data-urlencode "token=$TOKEN" https://velvetdrop.us/api/mail-samples.php; echo
