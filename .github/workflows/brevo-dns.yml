@@ -1,0 +1,29 @@
+name: Brevo DNS records
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  dns:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Show the DNS records Brevo needs for velvetdrop.us
+        env:
+          BREVO: ${{ secrets.BREVO_API_KEY }}
+        run: |
+          K=$(printf '%s' "$BREVO" | tr -d " \t\r\n\"'")
+          [ -z "$K" ] && { echo "No BREVO_API_KEY secret"; exit 1; }
+          curl -sS -H "api-key: $K" -H "accept: application/json" https://api.brevo.com/v3/senders/domains/velvetdrop.us -o dom.json -w "HTTP %{http_code}\n"
+          python3 - <<'PY'
+          import json
+          d = json.load(open("dom.json"))
+          if "dns_records" not in d:
+              print("BREVO RESPONSE", {k: v for k, v in d.items() if k in ("code", "message")}); raise SystemExit
+          print("BREVO DOMAIN", d.get("domain_name"), "verified:", d.get("verified"), "authenticated:", d.get("authenticated"))
+          for k, r in d["dns_records"].items():
+              print("BREVO DNS", k, "|", r.get("type"), "|", r.get("host_name"), "|", r.get("value"), "| ok:", r.get("status"))
+          PY
+          echo "--- current public DNS ---"
+          for n in velvetdrop.us _dmarc.velvetdrop.us brevo1._domainkey.velvetdrop.us brevo2._domainkey.velvetdrop.us; do echo "$n TXT: $(dig +short TXT $n | tr '\n' ' ')  CNAME: $(dig +short CNAME $n)"; done
+          echo "NS: $(dig +short NS velvetdrop.us | tr '\n' ' ')"
+          rm -f dom.json
