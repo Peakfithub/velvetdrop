@@ -42,8 +42,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $ins = $pdo->prepare('INSERT INTO order_items(order_id,sku,name,price,qty) VALUES(?,?,?,?,?)');
         foreach ($lines as $l) $ins->execute([$oid, $l['p']['sku'], $l['p']['name'], $l['unit'], $l['qty']]);
         $pdo->commit();
-        send_mail(notify_email(), "New order $number (" . money($sub + $shipping) . ')', "Order $number from {$u['email']}.\n\nOpen it: " . cfg('site_url') . "/admin/?tab=order&id=$oid");
-        send_mail($u['email'], "We received your Velvet Drop order $number", "Thanks for your order!\n\nOrder: $number\nTotal: " . money($sub + $shipping) . "\n\nTrack it any time: " . cfg('site_url') . "/account/\n");
+        if (!stripe_enabled()) {
+            $q = db()->prepare('SELECT o.*, u.email FROM orders o JOIN users u ON u.id=o.user_id WHERE o.id=?'); $q->execute([$oid]);
+            $placed = $q->fetch();
+            mail_admin_new_order($placed);
+            mail_order_awaiting_payment($placed);
+        }
         if (stripe_enabled()) {
             $o = db()->query('SELECT * FROM orders WHERE id=' . $oid)->fetch();
             if ($url = stripe_checkout_url($o, $u['email'])) redirect($url);

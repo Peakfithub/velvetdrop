@@ -24,7 +24,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     post_message((int)$conv['id'], $isAdmin ? 'admin' : 'customer', $body);
     if (!$isAdmin && (int)$conv['admin_unread'] === 0) {
         // first unread message in a while: let the store owner know by email
-        send_mail(notify_email(), 'New support message from ' . $u['email'], mb_substr($body, 0, 1000) . "\n\nReply: " . cfg('site_url') . '/admin/?tab=chat&conv=' . $conv['id']);
+        mail_admin_support($u, $body, (int)$conv['id']);
+    }
+    if ($isAdmin && (int)$conv['cust_unread'] === 0) {
+        // customer has read everything so far: email them that the team replied (once, until they read it)
+        $c = db()->prepare('SELECT email, name FROM users WHERE id=?'); $c->execute([$conv['user_id']]);
+        if ($cust = $c->fetch()) mail_support_reply($cust, $body);
     }
 }
 

@@ -20,7 +20,7 @@ function brevo_api(string $method, string $path, ?array $body = null, int $timeo
 }
 
 // Send one transactional email through Brevo. Returns false (so the caller can fall back) on any problem.
-function brevo_send(string $to, string $subject, string $text): bool {
+function brevo_send(string $to, string $subject, string $text, ?string $prepared = null): bool {
     if (!brevo_enabled()) return false;
     $esc = htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
     $esc = preg_replace('~(https?://[^\s<]+)~', '<a href="$1" style="color:#e8336d">$1</a>', $esc);
@@ -36,7 +36,7 @@ function brevo_send(string $to, string $subject, string $text): bool {
         'replyTo' => ['email' => cfg('mail_from'), 'name' => cfg('store_name')],
         'to' => [['email' => $to]],
         'subject' => $subject,
-        'htmlContent' => $html,
+        'htmlContent' => $prepared ?? $html,
         'textContent' => $text,
         'tags' => ['transactional'],
     ], 8);

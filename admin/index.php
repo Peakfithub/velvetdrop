@@ -55,7 +55,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $url = tracking_url($carrier, $tracking);
                 $msg = "Good news! Your order {$o['number']} has shipped in discreet packaging.\n\nCarrier: " . ($carrier ?: 'see tracking') . "\nTracking number: $tracking\n" . ($url ? "Track it: $url\n" : '');
                 post_message((int)conversation_for((int)$o['user_id'])['id'], 'admin', $msg);
-                send_mail($o['email'], "Your Velvet Drop order {$o['number']} has shipped", $msg . "\nTrack it in your account: " . cfg('site_url') . "/account/?tab=tracking\n");
+                mail_shipped($o, (string)$carrier, (string)$tracking, $url ?: null);
             }
             flash('Order ' . $o['number'] . ' saved' . ($newTracking && !empty($_POST['notify']) ? ' and the customer was notified.' : '.'));
         }

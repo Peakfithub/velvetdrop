@@ -1,0 +1,39 @@
+name: Brevo newsletter template
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [tools/brevo_newsletter.html]
+permissions:
+  contents: read
+jobs:
+  template:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create or update the "Velvet Drop newsletter" template in Brevo
+        env:
+          BREVO: ${{ secrets.BREVO_API_KEY }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+          key = "".join(os.environ.get("BREVO", "").split()).strip("\"'")
+          if not key: raise SystemExit("No BREVO_API_KEY secret")
+          def api(method, path, body=None):
+              req = urllib.request.Request("https://api.brevo.com/v3/" + path, method=method,
+                    data=json.dumps(body).encode() if body is not None else None,
+                    headers={"api-key": key, "accept": "application/json", "content-type": "application/json"})
+              try:
+                  with urllib.request.urlopen(req, timeout=30) as r: return r.status, json.loads(r.read() or b"{}")
+              except urllib.error.HTTPError as e: return e.code, json.loads(e.read() or b"{}")
+          html = open("tools/brevo_newsletter.html", encoding="utf-8").read()
+          body = {"templateName": "Velvet Drop newsletter", "subject": "New arrivals for you", "htmlContent": html,
+                  "sender": {"name": "Velvet Drop", "email": "support@velvetdrop.us"}, "replyTo": "support@velvetdrop.us", "isActive": True}
+          code, data = api("GET", "smtp/templates?limit=100")
+          existing = [t for t in data.get("templates", []) if t.get("name") == "Velvet Drop newsletter"]
+          if existing:
+              code, data = api("PUT", f"smtp/templates/{existing[0]['id']}", body); print("Updated template", existing[0]["id"], code, data)
+          else:
+              code, data = api("POST", "smtp/templates", body); print("Created template", code, data)
+          if code >= 300: raise SystemExit(1)
+          PY

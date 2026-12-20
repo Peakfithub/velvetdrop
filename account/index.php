@@ -24,6 +24,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 db()->prepare('INSERT INTO users(email,name,pass,newsletter,newsletter_at,newsletter_ip) VALUES(?,?,?,?,?,?)')->execute([$email, $name, password_hash($pass, PASSWORD_DEFAULT), $news, $news ? gmdate('c') : null, $news ? ($_SERVER['REMOTE_ADDR'] ?? '') : null]);
                 login_user((int)db()->lastInsertId());
                 if ($news) brevo_subscribe($email, $name);
+                mail_welcome(['email' => $email, 'name' => $name], (bool)$news);
+                mail_admin_new_member(['email' => $email, 'name' => $name], (bool)$news);
                 flash('Welcome to Velvet Drop! Your account is ready' . ($news ? ', and you\'re on our newsletter for members-only deals.' : '.'));
                 redirect($next);
             } catch (PDOException $e) { $err = 'An account with that email already exists. Sign in instead.'; }
@@ -43,6 +45,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($on) db()->prepare('UPDATE users SET newsletter=1, newsletter_at=?, newsletter_ip=? WHERE id=?')->execute([gmdate('c'), $_SERVER['REMOTE_ADDR'] ?? '', $u['id']]);
         else db()->prepare('UPDATE users SET newsletter=0 WHERE id=?')->execute([$u['id']]);
         $on ? brevo_subscribe($u['email'], (string)$u['name']) : brevo_unsubscribe($u['email']);
+        if ($on) mail_newsletter_on($u);
         flash($on ? 'You\'re subscribed to the Velvet Drop newsletter.' : 'You\'ve been unsubscribed from the newsletter.');
         redirect('/account/?tab=account');
     } elseif ($act === 'password' && $u) {

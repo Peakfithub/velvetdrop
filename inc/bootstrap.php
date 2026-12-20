@@ -199,10 +199,15 @@ function tracking_url(?string $carrier, ?string $num): ?string {
     };
 }
 
-function send_mail(string $to, string $subject, string $body): void {
-    if (function_exists('brevo_send') && brevo_send($to, $subject, $body)) return;
+function send_mail(string $to, string $subject, string $body, ?string $html = null): void {
+    if (function_exists('brevo_send') && brevo_send($to, $subject, $body, $html)) return;
     $from = cfg('mail_from');
-    @mail($to, $subject, $body, "From: " . cfg('store_name') . " <$from>\r\nReply-To: $from\r\nContent-Type: text/plain; charset=UTF-8");
+    $head = "From: " . cfg('store_name') . " <$from>\r\nReply-To: $from\r\nMIME-Version: 1.0\r\n";
+    if ($html === null) { @mail($to, $subject, $body, $head . "Content-Type: text/plain; charset=UTF-8"); return; }
+    $b = 'vd' . bin2hex(random_bytes(8));
+    $msg = "--$b\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . chunk_split(base64_encode($body))
+         . "--$b\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . chunk_split(base64_encode($html)) . "--$b--";
+    @mail($to, '=?UTF-8?B?' . base64_encode($subject) . '?=', $msg, $head . "Content-Type: multipart/alternative; boundary=\"$b\"");
 }
 // where store alerts (new orders, payments, support messages) go; set on the admin Email tab
 function notify_email(): string {
@@ -273,12 +278,9 @@ function stripe_confirm_session(string $sessionId): ?array {
     if (!$o['paid_at']) {
         db()->prepare("UPDATE orders SET paid_at=CURRENT_TIMESTAMP, payment_ref=?, status=CASE WHEN status='awaiting_payment' THEN 'processing' ELSE status END, updated_at=CURRENT_TIMESTAMP WHERE id=?")
             ->execute([$s['payment_intent'] ?? $sessionId, $o['id']]);
-        send_mail(notify_email(), "Paid: order {$o['number']} (" . money((float)$o['total']) . ')', "Stripe payment received for {$o['number']} from {$o['email']}.
-
-Ship it: " . cfg('site_url') . "/admin/?tab=order&id={$o['id']}");
-        send_mail($o['email'], "Payment received for order {$o['number']}", "Thanks! We've received your payment for order {$o['number']} (" . money((float)$o['total']) . ").
-We'll post your tracking number in your account as soon as it ships: " . cfg('site_url') . "/account/
-");
+        $o = array_merge($o, ['paid_at' => gmdate('Y-m-d H:i:s')]);
+        mail_admin_paid($o);
+        mail_order_confirmed($o);
     }
     return $o;
 }
@@ -327,3 +329,4 @@ function page_end(): void {
 }
 
 require_once __DIR__ . '/brevo.php';
+require_once __DIR__ . '/mail.php';

@@ -35,11 +35,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $raw = bin2hex(random_bytes(32));
                     db()->prepare('INSERT INTO password_resets(user_id, token_hash, expires_at) VALUES(?,?,?)')
                         ->execute([$uid, hash('sha256', $raw), time() + RESET_TTL]);
-                    send_mail($email, 'Reset your Velvet Drop password',
-                        "Someone (hopefully you) asked to reset the password for your Velvet Drop account.\n\n"
-                        . "Choose a new password here (the link works once and expires in 1 hour):\n"
-                        . cfg('site_url') . '/account/reset.php?token=' . $raw . "\n\n"
-                        . "If you didn't ask for this, you can ignore this email. Your password won't change.\n");
+                    mail_password_reset($email, cfg('site_url') . '/account/reset.php?token=' . $raw);
                 }
             }
         }
@@ -52,8 +48,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         else {
             db()->prepare('UPDATE users SET pass=? WHERE id=?')->execute([password_hash($pass, PASSWORD_DEFAULT), $r['user_id']]);
             db()->prepare('UPDATE password_resets SET used_at=? WHERE user_id=? AND used_at IS NULL')->execute([time(), $r['user_id']]);
-            send_mail($r['email'], 'Your Velvet Drop password was changed',
-                "Your Velvet Drop password was just changed. If this wasn't you, reply to this email right away.\n");
+            mail_password_changed($r['email']);
             login_user((int)$r['user_id']);
             flash('Your password has been updated and you\'re signed in.');
             redirect($r['role'] === 'admin' ? '/admin/' : '/account/');
