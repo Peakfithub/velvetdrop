@@ -55,10 +55,10 @@ jobs:
       - name: Package site
         run: |
           mkdir -p _site _host
-          cp -r index.html privacy.html terms.html shipping-returns.html contact.html logo assets .nojekyll _site/
+          cp -r index.html privacy.html terms.html shipping-returns.html contact.html about.html logo assets .nojekyll _site/
           [ -f products.json ] && cp products.json _site/ || true
           # velvetdrop.us also gets the member area, admin and APIs (PHP)
-          cp -r index.html privacy.html terms.html shipping-returns.html contact.html logo assets account admin api inc sample-products.json _host/
+          cp -r index.html privacy.html terms.html shipping-returns.html contact.html about.html logo assets account admin api inc sample-products.json _host/
           [ -f products.json ] && cp products.json _host/ || true
           # search-engine pages: product pages, category pages, sitemap and robots (velvetdrop.us only)
           # generated pages are shipped as one zip (gen.zip) and unpacked on the server by api/unpack.php
@@ -83,7 +83,7 @@ jobs:
           if [ -d _gen/p ]; then (cd _gen && zip -qr ../gen.zip p c shop sitemap.xml robots.txt google-shopping.xml); ls -la gen.zip; fi
           cp assets/pages.css assets/pages.js _host/assets/ 2>/dev/null || true
           # the GitHub Pages preview must not compete with velvetdrop.us in Google
-          sed -i 's|<meta charset="utf-8">|<meta charset="utf-8">\n<meta name="robots" content="noindex">|' _site/index.html _site/privacy.html _site/terms.html _site/shipping-returns.html _site/contact.html
+          sed -i 's|<meta charset="utf-8">|<meta charset="utf-8">\n<meta name="robots" content="noindex">|' _site/index.html _site/privacy.html _site/terms.html _site/shipping-returns.html _site/about.html _site/contact.html
 
       # Server secrets, written to inc/secrets.php on velvetdrop.us only (the web server refuses to serve inc/):
       #   - Stripe keys from repository secrets STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET (optional)

@@ -70,7 +70,7 @@ HEAD = """<!DOCTYPE html>
 <main class="wrap">
 """
 FOOT = """</main>
-<footer class="wrap"><nav class="seclinks">{links}</nav>© 2026 Velvet Drop · Adults 18+ only · Discreet shipping · All payments are securely processed by Pinservs LLC. · <a href="/shipping-returns.html">Shipping &amp; Returns</a> · <a href="/contact.html">Contact</a> · <a href="/privacy.html">Privacy Policy</a> · <a href="/terms.html">Terms of Use</a></footer>
+<footer class="wrap"><nav class="seclinks">{links}</nav>© 2026 Velvet Drop · Adults 18+ only · Discreet shipping · All payments are securely processed by Pinservs LLC. · <a href="/about.html">About us</a> · <a href="/shipping-returns.html">Shipping &amp; Returns</a> · <a href="/contact.html">Contact</a> · <a href="/privacy.html">Privacy Policy</a> · <a href="/terms.html">Terms of Use</a></footer>
 <script src="/assets/pages.js" defer></script>
 </body>
 </html>
@@ -89,9 +89,9 @@ def tile(p):
     img = (p.get("images") or [""])[0]
     off = round((1 - p["price"] / p["compare"]) * 100) if p.get("compare") and p["compare"] > p["price"] else 0
     return (f'<a class="tile" href="{p["_url"]}"><span class="ti">' + (f'<img src="{e(img)}" alt="{e(p["name"])}" loading="lazy">' if img else "") +
-            (f'<span class="off">-{off}%</span>' if off else "") + (f'<span class="fsb">Free shipping</span>' if p.get("deal") else "") +
+            (f'<span class="off">{off}% below retail</span>' if off else "") + (f'<span class="fsb">Free shipping</span>' if p.get("deal") else "") +
             f'</span><span class="tn" data-nt>{e(p["name"])}</span><span class="tp"><b>{money(p["price"])}</b>' +
-            (f' <s>{money(p["compare"])}</s>' if off else "") + (' <span class="so">Sold out</span>' if p.get("stock") == 0 else "") + "</span></a>")
+            (f' <small class="msrp">Retail {money(p["compare"])}</small>' if off else "") + (' <span class="so">Sold out</span>' if p.get("stock") == 0 else "") + "</span></a>")
 
 def crumbs(items):
     html_ = '<nav class="crumbs" aria-label="Breadcrumb">' + " / ".join(f'<a href="{u}">{e(n)}</a>' if u else f'<span data-nt>{e(n)}</span>' for n, u in items) + "</nav>"
@@ -99,7 +99,7 @@ def crumbs(items):
         {"@type": "ListItem", "position": i + 1, "name": n, **({"item": SITE + u} if u else {})} for i, (n, u) in enumerate(items)]}
     return html_, ld
 
-urls = [(SITE + "/", "daily", "1.0"), (SITE + "/shipping-returns.html", "monthly", "0.4"), (SITE + "/contact.html", "monthly", "0.4"),
+urls = [(SITE + "/", "daily", "1.0"), (SITE + "/shipping-returns.html", "monthly", "0.4"), (SITE + "/contact.html", "monthly", "0.4"), (SITE + "/about.html", "monthly", "0.5"),
         (SITE + "/privacy.html", "yearly", "0.2"), (SITE + "/terms.html", "yearly", "0.2")]
 
 # ---------- product pages ----------
@@ -124,7 +124,7 @@ for p in products:
     gallery = "".join(f'<img src="{e(i)}" alt="{e(p["name"])} photo {n + 1}" loading="{"eager" if n == 0 else "lazy"}"{"" if n == 0 else " class=thumb"}>' for n, i in enumerate(imgs))
     body = (bc_html + f'<article class="pdp"><div class="gal">{gallery or "<div class=noimg></div>"}</div><div>'
             + (f'<div class="small muted" data-nt>{e(p.get("brand"))}</div>' if p.get("brand") else "")
-            + f'<h1 data-nt>{e(p["name"])}</h1><div class="pp"><b>{money(p["price"])}</b>' + (f' <s>{money(p["compare"])}</s> <span class="off">-{off}%</span>' if off else "") + "</div>"
+            + f'<h1 data-nt>{e(p["name"])}</h1><div class="pp"><b>{money(p["price"])}</b>' + (f' <span class="msrp">Suggested retail {money(p["compare"])} · you pay {off}% less</span>' if off else "") + "</div>"
             + ('<p class="dealnote"><b>Free shipping deal:</b> <span>discount and free shipping already applied.</span></p>' if p.get("deal") else "")
             + (f'<button class="btn" data-add="{e(p["sku"])}">Add to bag</button>' if instock else '<p><span class="st cancelled">Sold out</span></p>')
             + f' <button class="btn ghost" data-fav="{e(p["sku"])}" aria-pressed="false"><span data-nt>🔥</span> <span>Add to Favorite fire</span></button>'

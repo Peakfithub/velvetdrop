@@ -61,8 +61,9 @@ for p in products:
         f"<g:image_link>{x(imgs[0])}</g:image_link>",
         *[f"<g:additional_image_link>{x(i)}</g:additional_image_link>" for i in imgs[1:10]],
         f"<g:availability>{'out_of_stock' if p.get('stock') == 0 else 'in_stock'}</g:availability>",
-        f"<g:price>{(compare if on_sale else price):.2f} USD</g:price>",
-        *([f"<g:sale_price>{price:.2f} USD</g:sale_price>"] if on_sale else []),
+        # the price customers actually pay; the supplier's suggested retail is never sent as a "regular" price,
+        # because Google treats a sale against a price you never charged as misleading
+        f"<g:price>{price:.2f} USD</g:price>",
         "<g:condition>new</g:condition>",
         "<g:adult>yes</g:adult>",
         f"<g:google_product_category>{gcat(p)}</g:google_product_category>",
