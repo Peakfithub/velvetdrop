@@ -102,3 +102,22 @@ JJ103              # Jesse Jane Pussy and Ass Stroker (Prohibited adult content)
 JJ113              # World Famous Jesse Jane Fantasy Life Size Replica Doll (Prohibited adult content)
 ST189              # Snake Bite Nipple Suckers (Prohibited adult content)
 VF612              # Stud 100 Male Genital Desensitizer (Prescription drugs)
+
+# Added 2026-12-21 from Merchant Center > Needs attention (matched by product name).
+# Prescription drugs (numbing/desensitizing) are also caught automatically by keyword in build_feed.py.
+title: Relax Desensitizing Lubricant With Nozzle Tip - 8 oz.
+title: Keep It Hard Stay Hard Gel 1.5oz
+title: Passion Anal Desensitizing Lubricant with Lidocaine - 8.5 oz
+title: Relax Desensitizing Lubricant With Nozzle Tip - 4 oz.
+title: Last Longer Prolong Spray 2oz
+title: CleanStream Relax Desensitizing Anal Lube 4 oz
+title: Numb Desensitizing Water Based Lubricant with Lidocaine - 8 oz
+title: Power Glide Anal Numbing Personal Lubricant- 4 oz
+title: Master Series Ass Relax Desensitizing Lubricant - 4.25 oz
+title: Clean Stream Relax Desensitizing Anal Lube 17 oz
+# Promotional overlay on image
+title: Turbo Spin Thrusting and Rotating Masturbator
+title: The Milker Extreme 16X Sucking, Squeezing, and Vibrating Masturbator
+title: Jesse Jane Three Way Pussy Ass and Mouth Stroker Set
+# Prohibited adult content
+title: SILA-Bone 7-Inch Dual-Density Dildo with Balls

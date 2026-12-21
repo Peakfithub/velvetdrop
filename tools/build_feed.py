@@ -40,10 +40,15 @@ EXCLUDE = set()
 _ex = os.path.join(os.path.dirname(os.path.abspath(__file__)), "google_exclude.txt")
 if os.path.exists(_ex):
     EXCLUDE = {l.split("#", 1)[0].strip() for l in open(_ex, encoding="utf-8")} - {""}
+_norm = lambda t: re.sub(r"[^a-z0-9]+", "", str(t).lower())
+# "title: Product name" lines match by product name (used when Merchant Center shows names, not SKUs)
+EX_TITLES = {_norm(e[6:]) for e in EXCLUDE if e.lower().startswith("title:")}
+# Google treats numbing/desensitizing and "delay"/"stay hard" products as prescription drugs
+RX_WORDS = re.compile(r"desensitiz|\bnumb(ing)?\b|lidocaine|benzocaine|prolong|stay hard|keep it hard|delay spray|delay gel", re.I)
 
 items, skipped, excluded = [], 0, 0
 for p in products:
-    if str(p.get("sku")) in EXCLUDE:
+    if str(p.get("sku")) in EXCLUDE or _norm(p.get("name", "")) in EX_TITLES or RX_WORDS.search(str(p.get("name", ""))):
         excluded += 1; continue
     imgs = [i for i in (p.get("images") or []) if i.startswith("http")]
     if not imgs or not p.get("price"):
