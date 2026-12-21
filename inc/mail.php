@@ -57,7 +57,7 @@ function email_html(array $o): string {
     }
     $h .= '<tr><td style="padding:24px 28px 26px;font-size:12px;line-height:1.6;color:' . $mute . '">'
         . (!empty($o['note']) ? $o['note'] . '<br><br>' : '')
-        . 'Velvet Drop &middot; operated by Pinservs LLC &middot; 17350 State Hwy 249, Ste 220, Houston, TX 77064<br>'
+        . 'Velvet Drop &middot; operated by Pinservs LLC &middot; 17350 State Hwy 249, Ste 220, Houston, TX 77064 &middot; (832) 930-1595<br>'
         . '<a href="' . $site . '/account/" style="color:' . $pink . '">My account</a> &middot; <a href="' . $site . '/shipping-returns.html" style="color:' . $pink . '">Shipping &amp; returns</a> &middot; <a href="' . $site . '/privacy.html" style="color:' . $pink . '">Privacy</a>'
         . (($o['audience'] ?? 'customer') === 'customer' ? '<br>For adults 18+ only. Questions? Just reply to this email.' : '')
         . '</td></tr></table></td></tr></table></body></html>';
@@ -72,7 +72,7 @@ function email_text(array $o): string {
     foreach ($o['totals'] ?? [] as [$k, $v]) $t .= "\n$k: $v";
     if (!empty($o['button'])) $t .= "\n\n{$o['button'][0]}: {$o['button'][1]}";
     if (!empty($o['body'])) $t .= "\n\n" . trim(html_entity_decode(strip_tags(str_replace(['<br>', '</p>', '</li>'], ["\n", "\n\n", "\n"], $o['body']))));
-    return $t . "\n\nVelvet Drop · Pinservs LLC · 17350 State Hwy 249, Ste 220, Houston, TX 77064\n" . cfg('site_url') . "\n";
+    return $t . "\n\nVelvet Drop · Pinservs LLC · 17350 State Hwy 249, Ste 220, Houston, TX 77064 · (832) 930-1595\n" . cfg('site_url') . "\n";
 }
 
 function send_template(string $to, string $subject, array $o): void {
