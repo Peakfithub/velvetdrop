@@ -48,6 +48,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($on) mail_newsletter_on($u);
         flash($on ? 'You\'re subscribed to the Velvet Drop newsletter.' : 'You\'ve been unsubscribed from the newsletter.');
         redirect('/account/?tab=account');
+    } elseif ($act === 'name' && $u) {
+        $nm = trim(preg_replace('/\s+/u', ' ', mb_substr((string)($_POST['name'] ?? ''), 0, 80)));
+        db()->prepare('UPDATE users SET name=? WHERE id=?')->execute([$nm, $u['id']]);
+        if ((int)($u['newsletter'] ?? 0)) brevo_subscribe($u['email'], $nm);
+        flash('Your name has been updated.'); redirect('/account/?tab=account');
     } elseif ($act === 'password' && $u) {
         $s = db()->prepare('SELECT pass FROM users WHERE id=?'); $s->execute([$u['id']]);
         if (!password_verify((string)($_POST['current'] ?? ''), (string)$s->fetchColumn())) $err = 'Current password is incorrect.';
@@ -201,7 +206,11 @@ if ($tab === 'support') {
 
 // ---------- Account ----------
 if ($tab === 'account') {
-    echo '<div class="card auth" style="margin:0"><h3>Account</h3><p class="small muted">' . h($u['email']) . '</p><form method="post">' . csrf_field() . '<input type="hidden" name="action" value="password">'
+    echo '<div class="card auth" style="margin:0"><h3>Account</h3><p class="small muted">' . h($u['email']) . '</p>'
+       . '<form method="post">' . csrf_field() . '<input type="hidden" name="action" value="name">'
+       . '<label for="nm">Your name</label><input id="nm" name="name" maxlength="80" autocomplete="name" value="' . h((string)$u['name']) . '">'
+       . '<button class="btn ghost">Save name</button></form>'
+       . '<h3 style="margin-top:22px">Password</h3><form method="post">' . csrf_field() . '<input type="hidden" name="action" value="password">'
        . '<label for="cur">Current password</label><input id="cur" type="password" name="current" required autocomplete="current-password">'
        . '<label for="new">New password</label><input id="new" type="password" name="new" minlength="8" required autocomplete="new-password">'
        . '<button class="btn ghost">Change password</button></form>'
