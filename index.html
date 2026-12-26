@@ -835,5 +835,6 @@ document.addEventListener('click',e=>{const a=e.target.closest('a[href="#fav"]')
 fetch(CONFIG.feedJson).then(r=>r.ok?r.json():null).then(d=>{if(Array.isArray(d)&&d.length&&isSample){products=d;isSample=false;renderTop();renderGrid();renderCart()}route()}).catch(()=>route());
 }
 </script>
+<script async src="https://pinservs.com/ads.js" data-site="velvetdrop"></script>
 </body>
 </html>

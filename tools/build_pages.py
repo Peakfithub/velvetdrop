@@ -72,6 +72,7 @@ HEAD = """<!DOCTYPE html>
 FOOT = """</main>
 <footer class="wrap"><nav class="seclinks">{links}</nav>© 2026 Velvet Drop · Adults 18+ only · Discreet shipping · All payments are securely processed by Pinservs LLC. · <a href="/about.html">About us</a> · <a href="/shipping-returns.html">Shipping &amp; Returns</a> · <a href="/contact.html">Contact</a> · <a href="/privacy.html">Privacy Policy</a> · <a href="/terms.html">Terms of Use</a></footer>
 <script src="/assets/pages.js" defer></script>
+<script async src="https://pinservs.com/ads.js" data-site="velvetdrop"></script>
 </body>
 </html>
 """
