@@ -162,7 +162,16 @@ jobs:
             echo "Uploading generated pages (gen.zip) and unpacking them on the server"
             lftp -u "$FTP_USERNAME","$FTP_PASSWORD" -e "$SET; mkdir -p -f $FTP_DIR/data; put gen.zip -o $FTP_DIR/data/gen.zip; bye" "$HOST"
             TOKEN=$(printf 'velvetdrop-unpack:%s' "$FTP_PASSWORD" | sha256sum | cut -c1-48)
-            curl -fsS --retry 3 --max-time 300 -X POST --data-urlencode "token=$TOKEN" https://velvetdrop.us/api/unpack.php; echo
+            REPLY=$(curl -fsS --retry 3 --max-time 300 -X POST --data-urlencode "token=$TOKEN" https://velvetdrop.us/api/unpack.php || true)
+            if printf '%s' "$REPLY" | grep -q '"ok":true'; then
+              printf '%s\n' "$REPLY"
+            else
+              # Sometimes the web host answers with a browser check instead of running unpack.php.
+              # Then the same pages go up one by one over FTP (slower, a few minutes).
+              echo "::warning::The server did not unpack gen.zip; uploading the generated pages over FTP instead"
+              lftp -u "$FTP_USERNAME","$FTP_PASSWORD" -e "$SET; set cmd:fail-exit true; mirror -R --parallel=8 _gen $FTP_DIR; bye" "$HOST"
+              echo "Generated pages uploaded over FTP"
+            fi
           fi
 
       - name: Brevo sending domain status
